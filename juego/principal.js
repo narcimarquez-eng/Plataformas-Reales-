@@ -308,11 +308,12 @@ function vigilarRendimiento(dt) {
 
 // --- Bucle ---
 const DT = 1 / 120;
-let acumulado = 0, tAnterior = performance.now(), tFps = 0, nFps = 0;
+let acumulado = 0, tAnterior = performance.now(), tFps = 0, nFps = 0, congelado = false;
 function bucle(ahora) {
   requestAnimationFrame(bucle);
   const dt = Math.min(0.1, (ahora - tAnterior) / 1000); tAnterior = ahora;
   const ent = controles.leer(dt);
+  if (congelado) { escena.actualizar(0, camara); renderer.render(scene, camara); return; }   // pruebas: foto quieta
   if (estado === 'jugando' && partida) {
     if (ent.pausa) pausar();
     const dir = camCtl.direccion(ent.mover);
@@ -379,6 +380,7 @@ addEventListener('resize', ajustarTamano);
   // sin depender de los fps del navegador (sin GPU, Chromium dibuja a ~1 fps)
   window.__juego = {
     partida: () => partida, estado: () => estado, fase: () => fase, esc: () => esc, renderer, escena, camara, controles,
+    congelar(v) { congelado = !!v; },
     simular(ent, segundos) {
       let pulsado = !!ent.saltoPulsado, t = 0;
       while (t < segundos) {

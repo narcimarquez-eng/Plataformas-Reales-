@@ -53,9 +53,10 @@ await probar('escritorio', { viewport: { width: 1280, height: 720 }, deviceScale
     const a = await pos(p);
     // sin GPU el navegador va a ~1 fps: la carrera se simula con el gancho del juego y luego se dibuja
     await p.evaluate(() => window.__juego.simular({ y: 1 }, 1.2));
-    await p.evaluate(() => window.__juego.simular({ y: 1, salto: true, saltoPulsado: true }, 0.3));
+    // salto congelado en el aire para la foto
+    await p.evaluate(() => { window.__juego.simular({ y: 1, salto: true, saltoPulsado: true }, 0.35); window.__juego.congelar(true); });
     await p.waitForTimeout(1500); await captura('5-saltando');
-    await p.evaluate(() => window.__juego.simular({ y: 1, salto: true }, 1.5));
+    await p.evaluate(() => { window.__juego.congelar(false); window.__juego.simular({ y: 1, salto: true }, 1.5); });
     // las teclas llegan al juego: W unos fotogramas
     await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW');
     const b = await pos(p);
