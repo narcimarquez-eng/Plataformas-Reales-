@@ -1,0 +1,98 @@
+[
+  {
+    "id": "streetwear",
+    "archivo": "personajes/streetwear.glb",
+    "miniatura": "personajes/miniaturas/streetwear.jpg",
+    "nombre": "Urbano",
+    "genero": "hombre",
+    "kb": 1307
+  },
+  {
+    "id": "casual_denim",
+    "archivo": "personajes/casual_denim.glb",
+    "miniatura": "personajes/miniaturas/casual_denim.jpg",
+    "nombre": "Casual Vaquero (Denim)",
+    "genero": "hombre",
+    "kb": 1294
+  },
+  {
+    "id": "suit",
+    "archivo": "personajes/suit.glb",
+    "miniatura": "personajes/miniaturas/suit.jpg",
+    "nombre": "Ejecutivo",
+    "genero": "hombre",
+    "kb": 1265
+  },
+  {
+    "id": "biker",
+    "archivo": "personajes/biker.glb",
+    "miniatura": "personajes/miniaturas/biker.jpg",
+    "nombre": "Motero",
+    "genero": "hombre",
+    "kb": 1248
+  },
+  {
+    "id": "sport",
+    "archivo": "personajes/sport.glb",
+    "miniatura": "personajes/miniaturas/sport.jpg",
+    "nombre": "Deportivo",
+    "genero": "mujer",
+    "kb": 1256
+  },
+  {
+    "id": "winter",
+    "archivo": "personajes/winter.glb",
+    "miniatura": "personajes/miniaturas/winter.jpg",
+    "nombre": "Invierno",
+    "genero": "hombre",
+    "kb": 1321
+  },
+  {
+    "id": "summer",
+    "archivo": "personajes/summer.glb",
+    "miniatura": "personajes/miniaturas/summer.jpg",
+    "nombre": "Verano",
+    "genero": "mujer",
+    "kb": 1332
+  },
+  {
+    "id": "college",
+    "archivo": "personajes/college.glb",
+    "miniatura": "personajes/miniaturas/college.jpg",
+    "nombre": "Universitario",
+    "genero": "mujer",
+    "kb": 1374
+  },
+  {
+    "id": "chic_dress",
+    "archivo": "personajes/chic_dress.glb",
+    "miniatura": "personajes/miniaturas/chic_dress.jpg",
+    "nombre": "Moda Urbana",
+    "genero": "mujer",
+    "kb": 1269
+  },
+  {
+    "id": "trench",
+    "archivo": "personajes/trench.glb",
+    "miniatura": "personajes/miniaturas/trench.jpg",
+    "nombre": "Gabardina",
+    "genero": "mujer",
+    "kb": 1323
+  },
+  {
+    "id": "worker",
+    "archivo": "personajes/worker.glb",
+    "miniatura": "personajes/miniaturas/worker.jpg",
+    "nombre": "Obrero",
+    "genero": "hombre",
+    "kb": 1366
+  },
+  {
+    "id": "doctor",
+    "archivo": "personajes/doctor.glb",
+    "miniatura": "personajes/miniaturas/doctor.jpg",
+    "nombre": "Médico",
+    "genero": "mujer",
+    "kb": 1379
+  }
+]

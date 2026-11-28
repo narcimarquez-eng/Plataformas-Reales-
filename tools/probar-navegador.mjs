@@ -1,0 +1,104 @@
+// Prueba el juego en Chromium (Playwright): escritorio y móvil en horizontal. Juega unos segundos, comprueba que no
+// hay errores ni archivos que falten y guarda capturas en capturas/.
+//   node tools/probar-navegador.mjs [fase=prado-1] [carpeta=capturas]
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { servir } from './servir.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+const FASE = process.argv[2] || 'prado-1';
+const SALIDA = path.resolve(process.argv[3] || 'capturas');
+fs.mkdirSync(SALIDA, { recursive: true });
+
+const servidor = await servir(0);
+const base = `http://127.0.0.1:${servidor.address().port}/`;
+const nav = await chromium.launch();
+let fallos = 0;
+
+async function probar(nombre, contexto, acciones) {
+  const ctx = await nav.newContext(contexto);
+  const p = await ctx.newPage();
+  const errores = [], faltan = [];
+  p.on('pageerror', e => errores.push(e.message));
+  p.on('console', m => { if (m.type() === 'error') errores.push(m.text()); if (m.type() === 'info' || m.type() === 'warning') console.log(`  [${nombre}] ${m.text().slice(0, 160)}`); });
+  p.on('response', r => { if (r.status() >= 400) faltan.push(r.status() + ' ' + r.url()); });
+  const t0 = Date.now();
+  await p.goto(base + (acciones.url || ''), { waitUntil: 'load' });
+  await acciones.correr(p, async (archivo) => { await p.screenshot({ path: path.join(SALIDA, `${nombre}-${archivo}.png`), timeout: 180000 }); console.log(`  📷 ${nombre}-${archivo}.png`); });
+  console.log(`${nombre}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  if (errores.length) { fallos++; console.log('  ❌ errores:\n   ' + errores.slice(0, 8).join('\n   ')); }
+  if (faltan.length) { fallos++; console.log('  ❌ archivos que faltan:\n   ' + faltan.slice(0, 8).join('\n   ')); }
+  await ctx.close();
+}
+
+const esperarJuego = p => p.waitForFunction(() => window.__juego && window.__juego.estado() === 'jugando', null, { timeout: 120000 });
+const esperarMenu = p => p.waitForFunction(() => window.__juego && window.__juego.estado() === 'menu', null, { timeout: 120000 });
+const pos = p => p.evaluate(() => { const c = window.__juego.partida().cuerpo; return { x: +c.pos.x.toFixed(1), y: +c.pos.y.toFixed(1), z: +c.pos.z.toFixed(1), monedas: window.__juego.partida().cogidas }; });
+
+// --- Escritorio ---
+await probar('escritorio', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, {
+  url: '?calidad=' + (process.env.CALIDAD || 'media'),
+  async correr(p, captura) {
+    await esperarMenu(p);
+    await p.waitForTimeout(2500);
+    await captura('1-menu');
+    // sin GPU cada fotograma tarda ~1 s: los clics se hacen desde la página (p.click esperaría a que «se esté quieto»)
+    const clic = sel => p.evaluate(s => document.querySelector(s).click(), sel);
+    await clic('#pantalla-inicio [data-ir="mundos"]'); await p.waitForTimeout(400); await captura('2-mundos');
+    await clic('.tarjeta.mundo'); await p.waitForTimeout(400); await captura('3-fases');
+    await clic('#lista-fases .tarjeta'); await esperarJuego(p);
+    await p.waitForTimeout(3000); await captura('4-salida');
+    const a = await pos(p);
+    // sin GPU el navegador va a ~1 fps: la carrera se simula con el gancho del juego y luego se dibuja
+    await p.evaluate(() => window.__juego.simular({ y: 1 }, 1.2));
+    await p.evaluate(() => window.__juego.simular({ y: 1, salto: true, saltoPulsado: true }, 0.3));
+    await p.waitForTimeout(1500); await captura('5-saltando');
+    await p.evaluate(() => window.__juego.simular({ y: 1, salto: true }, 1.5));
+    // las teclas llegan al juego: W unos fotogramas
+    await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW');
+    const b = await pos(p);
+    console.log('  se ha movido de', a, 'a', b);
+    if (Math.hypot(b.x - a.x, b.z - a.z) < 3) { fallos++; console.log('  ❌ el personaje no avanza'); }
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => window.__juego.estado() === 'pausa', null, { timeout: 60000 }); await captura('6-pausa');
+  }
+});
+
+// --- Móvil en horizontal ---
+const movil = devices['Pixel 7 landscape'] || Object.assign({}, devices['Pixel 7'], { viewport: { width: 863, height: 360 } });
+await probar('movil', movil, {
+  url: `?fase=${FASE}&calidad=${process.env.CALIDAD || 'baja'}`,
+  async correr(p, captura) {
+    await esperarJuego(p);
+    await p.waitForTimeout(3000); await captura('1-juego');
+    // joystick: un dedo en la izquierda que se arrastra hacia arriba, y el botón de salto
+    const cdp = await p.context().newCDPSession(p);
+    const toque = (type, puntos) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: puntos });
+    const vp = p.viewportSize();
+    const jx = vp.width * 0.18, jy = vp.height * 0.7;
+    await toque('touchStart', [{ x: jx, y: jy, id: 1 }]);
+    for (let k = 1; k <= 6; k++) { await toque('touchMove', [{ x: jx, y: jy - k * 10, id: 1 }]); await p.waitForTimeout(30); }
+    const mando = await p.evaluate(() => window.__juego.controles.toque.mover && { x: window.__juego.controles.toque.mover.x, y: window.__juego.controles.toque.mover.y });
+    console.log('  joystick táctil:', mando);
+    if (!mando || mando.y < 0.8) { fallos++; console.log('  ❌ el joystick no responde'); }
+    await p.evaluate(() => window.__juego.simular({ y: 1 }, 1.5));
+    await p.waitForTimeout(1500);
+    await captura('2-joystick');
+    await toque('touchEnd', []);
+    const a = await pos(p);
+    const caja = await p.locator('#btn-salto').boundingBox();
+    const antes = await p.evaluate(() => window.__juego.partida().cuerpo.pos.y);
+    await toque('touchStart', [{ x: caja.x + caja.width / 2, y: caja.y + caja.height / 2, id: 2 }]);
+    await p.waitForFunction(y => window.__juego.partida().cuerpo.pos.y > y + 0.3, antes, { timeout: 60000 }).catch(() => { fallos++; console.log('  ❌ el botón de salto no salta'); });
+    await toque('touchEnd', []);
+    await p.waitForTimeout(200); await captura('3-salto');
+    const fps = await p.evaluate(() => new Promise(ok => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else ok(n / 2); }; requestAnimationFrame(f); }));
+    console.log('  posición', a, '· fps (SwiftShader, sin GPU):', fps.toFixed(1));
+    if (Math.hypot(a.x, a.z) === 0) { fallos++; console.log('  ❌ sin posición'); }
+  }
+});
+
+await nav.close(); servidor.close();
+if (fallos) { console.log(`\n${fallos} fallo(s)`); process.exit(1); }
+console.log('\nTodo bien');

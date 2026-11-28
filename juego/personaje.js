@@ -1,0 +1,128 @@
+// Personaje: un aldeano de Armaduras-glb (preparado con tools/preparar-personajes.mjs) con sus animaciones.
+//   quieto / andar / correr se mezclan según la velocidad, con el ritmo ajustado para que los pies no patinen tanto
+//   el salto se parte en despegue, aire y aterrizaje (el clip «jump» del estudio lo trae todo junto)
+//   la caída larga es la pose del aire con un vaivén de brazos hecho por código
+//   «victory» al llegar a la meta
+// Lleva además una sombra redonda bajo los pies (ayuda a calcular dónde se cae, también sin sombras reales).
+import * as THREE from 'three';
+
+const suave = (k, dt) => 1 - Math.exp(-k * dt);
+
+export class Personaje {
+  constructor(scene) {
+    this.scene = scene;
+    this.raiz = new THREE.Group(); this.raiz.name = 'personaje';
+    scene.add(this.raiz);
+    this.sombra = crearSombra(); scene.add(this.sombra);
+    this.pesos = {}; this.acciones = {}; this.listo = false;
+    this.tAterriza = 0; this.victoria = false; this.t = 0;
+  }
+
+  async cargar(loader, ruta) {
+    const gltf = await loader.loadAsync(ruta);
+    if (this.modelo) { this.raiz.remove(this.modelo); this.mezclador.stopAllAction(); }
+    const m = gltf.scene;
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
+    // los pies en y = 0
+    const caja = new THREE.Box3().setFromObject(m);
+    m.position.y -= caja.min.y;
+    this.altura = caja.max.y - caja.min.y;
+    this.modelo = m; this.raiz.add(m);
+    this.huesos = {};
+    m.traverse(o => { if (o.name) this.huesos[o.name] = o; });
+    this.mezclador = new THREE.AnimationMixer(m);
+    const clips = {};
+    for (const c of gltf.animations) clips[c.name] = c;
+    // el salto sin la subida de la pelvis (la altura la pone la física); se deja el agacharse
+    if (clips.jump) {
+      const j = clips.jump.clone();
+      for (const tr of j.tracks) if (/Pelvis\.position$/.test(tr.name)) for (let i = 1; i < tr.values.length; i += 3) tr.values[i] = Math.min(tr.values[i], 0.02);
+      clips.jump = j;
+    }
+    this.acciones = {};
+    for (const n of ['idle', 'walk', 'run', 'jump', 'victory']) {
+      if (!clips[n]) continue;
+      const a = this.mezclador.clipAction(clips[n]);
+      a.play(); a.setEffectiveWeight(0);
+      if (n === 'jump') a.paused = true;
+      this.acciones[n] = a; this.pesos[n] = 0;
+    }
+    this.duracionSalto = clips.jump ? clips.jump.duration : 1;
+    this.pesos.idle = 1;
+    this.listo = true;
+    return this;
+  }
+
+  aterriza(vy) { this.tAterriza = vy < -9 ? 0.3 : 0.2; }
+  celebrar() { this.victoria = true; }
+  reiniciar() { this.victoria = false; this.tAterriza = 0; }
+
+  // c: cuerpo de la física; sueloY: altura del suelo bajo el personaje (para la sombra)
+  actualizar(dt, c, sueloY, V_SALTO) {
+    this.t += dt;
+    this.raiz.position.set(c.pos.x, c.pos.y, c.pos.z);
+    // girar hacia donde va, sin saltos bruscos
+    let d = c.rumbo - this.raiz.rotation.y;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.raiz.rotation.y += d * suave(c.enSuelo ? 14 : 7, dt);
+    // sombra redonda en el suelo
+    const alto = Math.max(0, c.pos.y - sueloY);
+    this.sombra.position.set(c.pos.x, sueloY + 0.06, c.pos.z);
+    const k = Math.max(0.35, 1 - alto / 10);
+    this.sombra.scale.setScalar(k);
+    this.sombra.material.opacity = 0.5 * k;
+    if (!this.listo) return;
+
+    // pesos objetivo
+    const s = Math.hypot(c.vel.x, c.vel.z), obj = { idle: 0, walk: 0, run: 0, jump: 0, victory: 0 };
+    const A = this.acciones;
+    if (this.victoria && A.victory) obj.victory = 1;
+    else if (!c.enSuelo) {
+      obj.jump = 1;
+      // 0,28 → 0,5 del clip subiendo; en lo alto y cayendo, la pose del aire (brazos arriba)
+      const u = c.vel.y > 0 ? 0.28 + 0.22 * (1 - c.vel.y / V_SALTO) : 0.5 + Math.min(0.06, -c.vel.y / 200);
+      if (A.jump) A.jump.time = u * this.duracionSalto;
+    } else if (this.tAterriza > 0 && s < 4.5) {
+      // aterrizaje: el final del clip de salto (rodillas dobladas) y vuelta a la carrera
+      this.tAterriza -= dt;
+      const f = Math.max(0, this.tAterriza / 0.25);
+      obj.jump = f; obj.idle = 1 - f;
+      if (A.jump) A.jump.time = (0.78 + 0.2 * (1 - f)) * this.duracionSalto;
+    } else {
+      this.tAterriza = 0;
+      obj.idle = Math.max(0, 1 - s / 1.2);
+      obj.run = Math.min(1, Math.max(0, (s - 3) / 3));
+      obj.walk = Math.max(0, 1 - obj.idle - obj.run);
+    }
+    if (A.walk) A.walk.timeScale = Math.min(1.7, Math.max(0.7, s / 1.6));
+    if (A.run) A.run.timeScale = Math.min(1.55, Math.max(0.8, s / 5.4));
+    const rapido = !c.enSuelo || this.tAterriza > 0 ? 18 : 10;
+    for (const n in A) {
+      this.pesos[n] += (obj[n] - this.pesos[n]) * suave(rapido, dt);
+      A[n].setEffectiveWeight(this.pesos[n]);
+    }
+    this.mezclador.update(dt);
+    // caída larga: vaivén de brazos y piernas por código, encima de la animación
+    const H = this.huesos;
+    if (!c.enSuelo && c.vel.y < -6 && H.Shoulder_L) {
+      const f = Math.min(1, (-c.vel.y - 6) / 8), w = Math.sin(this.t * 14) * 0.35 * f;
+      H.Shoulder_L.rotation.z += w; H.Shoulder_R.rotation.z += w;
+      if (H.Hip_L) { H.Hip_L.rotation.x += w * 0.6; H.Hip_R.rotation.x -= w * 0.6; }
+    }
+    // inclinarse un poco hacia delante al correr
+    if (H.Torso && c.enSuelo) H.Torso.rotation.x += Math.min(0.12, s / 70);
+  }
+  set visible(v) { this.raiz.visible = v; this.sombra.visible = v; }
+}
+
+function crearSombra() {
+  const lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = 64;
+  const g = lienzo.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(lienzo);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.renderOrder = 3;
+  return m;
+}

@@ -1,2 +1,90 @@
-# Plataformas-Reales-
-Juego de plataformas 
+# Plataformas Reales
+
+Juego de plataformas en 3D para móvil y ordenador. Los niveles los genera
+[Mundos-](https://github.com/narcimarquez-eng/Mundos-) (plantilla «Plataformas en el terreno») y los personajes son
+los aldeanos con ropa actual de [Armaduras-glb](https://github.com/narcimarquez-eng/Armaduras-glb).
+JavaScript sin compilación, con three.js 0.186.1 por importmap.
+
+**Cómo jugar:** sirve la carpeta por web (`npm run servir` → <http://localhost:8080>) o publícala en GitHub Pages.
+Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo doble clic.
+`?fase=prado-1` en la dirección entra directo en una fase; `?calidad=baja` fuerza una calidad.
+
+| Ordenador | Móvil (en horizontal) | Mando |
+|---|---|---|
+| WASD o flechas: moverse (Mayús: andar) | Joystick: donde apoyes el dedo, en la mitad izquierda | Stick izquierdo |
+| Espacio (o J/K): saltar; mantenerlo, más alto | Botón grande: saltar; mantenerlo, más alto | A o B |
+| Arrastrar con el ratón, o Q/E: girar la cámara | Arrastrar en la derecha: girar la cámara | Stick derecho |
+| Esc o P: pausa | ⏸ arriba a la derecha | Start |
+
+## Qué hay
+- **5 mundos × 5 fases**: Prado, Otoño, Desierto, Nieve y Volcán. Cada fase es una semilla fija del generador con
+  el bioma del mundo y una dificultad que sube poco a poco de 0 (la primera del Prado: 200 m y 13 saltos) a 1 (la
+  última del Volcán: 600 m y casi 60 saltos).
+- **Movimiento**: carrera con inercia y derrape al cambiar de sentido, salto de altura variable (soltar pronto =
+  salto corto), 0,12 s de margen para saltar después de dejar el borde y salto guardado si se pulsa hasta 0,14 s
+  antes de tocar el suelo. Control en el aire.
+- **Física medida para `Escenario.SALTO`** (5 m de largo y 2,4 m de subida): con carrerilla se pasan 5,8 m subiendo
+  2,4 m a la vez, y a la misma altura más de 7 m. Así sobra margen para lo que el generador da por jugable.
+- **Colisiones** con el terreno (mapa de alturas: se suben peldaños de 45 cm andando, lo demás saltando; las cuestas
+  de más de 52° no se bajan andando, se cae) y con las plataformas giradas (cajas las de madera y de colores, elipses
+  los islotes y las piedras, igual que se dibujan). Las repisas de madera se atraviesan desde abajo y se pisan al caer
+  encima.
+- **Caídas**: al agua, al vacío (6 m por debajo del último suelo) o a un hoyo junto a la ruta del que no se sale
+  (2,8 m por debajo del camino) → vuelta al último punto de control.
+- **Monedas, cronómetro y estrellas**: una por llegar, otra por el tiempo (el del bot + 30 %) y otra por coger el 80 %
+  de las monedas. Récords y estrellas guardados en el navegador; cada fase abre la siguiente.
+- **Cámara** en tercera persona: se pone sola detrás de la carrera, no sube y baja con cada salto (mira al último
+  suelo), mira un poco por delante y se acerca si hay terreno o una plataforma en medio.
+- **Personajes**: 12 aldeanos con ropa actual, con sus animaciones (quieto, andar y correr mezclados según la
+  velocidad; salto partido en despegue, aire y aterrizaje; caída por código; celebración en la meta) y sombra redonda
+  bajo los pies para calcular los saltos.
+- **Sonido** hecho con WebAudio (sin archivos): pasos según el suelo (hierba, roca, madera), salto, aterrizaje,
+  moneda, chapuzón, punto de control y meta.
+- **Calidad**: alta, media, baja (móvil: hierba cerca, sombras de 1024 solo alrededor del personaje, menos
+  resolución, sin pueblos completos) y mínima. En automática, si van menos de 48 fps baja la resolución, luego quita
+  las sombras y luego la hierba.
+
+## Archivos
+| Ruta | Qué es |
+|---|---|
+| `index.html`, `juego/juego.css` | La página: menús, marcador y controles táctiles. |
+| `juego/principal.js` | Arranque, menús, bucle (física a pasos fijos de 1/120 s), eventos y calidad. |
+| `juego/fisica.js` | Física y colisiones, sin three.js: la misma en el juego y en las pruebas. |
+| `juego/nivel.js` | Una fase: el escenario como mundo de colisión, monedas, puntos de control, meta, hoyos y estrellas. |
+| `juego/bot.js` | Bot que juega una fase siguiendo `esc.juego.ruta` y `esc.juego.saltos` (solo decide la entrada, como un mando). |
+| `juego/camara.js`, `juego/controles.js`, `juego/personaje.js`, `juego/sonido.js` | Cámara, controles, personaje animado y sonido. |
+| `juego/fases.js`, `juego/semillas.js` | Mundos, fases, dificultad, estrellas y progreso. Las semillas comprobadas las escribe `tools/elegir-semillas.mjs`. |
+| `js/`, `assets/`, `glb/`, `MUNDOS_VERSION.json` | **Copia de Mundos-** (generador y dibujo del escenario). No se edita aquí. |
+| `personajes/` | Aldeanos preparados para el juego (~1,3 MB cada uno) y sus miniaturas. |
+| `test/` | Pruebas de la física y del bot: `npm test`. |
+| `tools/` | Scripts (ver abajo). `docs/capturas/` tiene capturas de la última prueba en el navegador. |
+
+## Mundos- (niveles)
+Los módulos de Mundos- se **copian** con su versión fijada, en lugar de cargarlos de su GitHub Pages: cada fase es una
+semilla, y si el generador cambiara solo, cambiarían los niveles (y los récords dejarían de valer). Además piden
+sus texturas con rutas relativas a la página, así que se copian con las mismas rutas (`js/`, `assets/`, `glb/`).
+
+```bash
+npm run mundos -- claude/plataformas-juego      # o: bash tools/actualizar-mundos.sh <rama|commit> [carpeta de Mundos-]
+npm test                                        # ¿siguen pasándose todas las fases?
+node tools/elegir-semillas.mjs                  # si no, elige otras semillas comprobadas con el bot
+```
+
+La copia actual viene de la rama `claude/plataformas-juego`, que añade al generador `bioma`, `dificultad` y, en
+`esc.juego`, la ruta (`ruta`), los saltos (`saltos`) y los tramos (`tramos`). El juego los usa para el bot, los hoyos
+y la estrella de tiempo.
+
+## Personajes (Armaduras-glb)
+Los aldeanos los genera el «Wardrobe Studio» de Armaduras-glb; allí `tools/aldeanos/exportar-aldeanos.cjs` exporta
+los 12 looks de ropa actual a `.glb` (piezas rígidas colgadas de una jerarquía de huesos fija, en metros, mirando a
++Z, con 48 animaciones). Aquí `npm run personajes` (con Armaduras-glb al lado) los prepara para el móvil: deja 7
+animaciones, simplifica la malla, une piezas, pasa las texturas a WebP de 256 px y comprime con meshopt.
+
+## Pruebas
+- `npm test`: física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
+  coyote, salto guardado, peldaños y paredes, cuestas y cortados, plataformas giradas, repisas atravesables, agua y
+  vacío) y el bot en las 25 fases y en 36 niveles al azar de tres dificultades.
+- `node tools/probar-navegador.mjs [fase] [carpeta]`: abre el juego en Chromium (escritorio 1280×720 y un Pixel 7 en
+  horizontal), recorre los menús, mueve al personaje con el teclado, el joystick táctil y el botón de salto, comprueba
+  que no haya errores ni archivos que falten y guarda capturas. Sin GPU, Chromium dibuja a ~1 fps: la carrera se
+  simula con un gancho del juego (`window.__juego.simular`).

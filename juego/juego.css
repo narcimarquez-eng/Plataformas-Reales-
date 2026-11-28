@@ -1,0 +1,122 @@
+/* Plataformas Reales: menús, marcador y controles táctiles */
+:root {
+  --fondo: #13202d; --panel: rgba(18, 30, 44, 0.88); --borde: rgba(255, 255, 255, 0.14);
+  --texto: #f3f6fa; --suave: #a9b9c9; --primario: #f0b429; --primario-texto: #2b1d00; --peligro: #d9534f;
+  --oro: #ffd34d; --sombra: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --seguro-izq: env(safe-area-inset-left, 0px); --seguro-der: env(safe-area-inset-right, 0px);
+  --seguro-arr: env(safe-area-inset-top, 0px); --seguro-aba: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo); color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+#lienzo { position: fixed; inset: 0; }
+#lienzo canvas { display: block; width: 100%; height: 100%; }
+[hidden] { display: none !important; }
+
+/* --- Pantallas y paneles --- */
+.pantalla { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px;
+  padding-left: max(16px, var(--seguro-izq)); padding-right: max(16px, var(--seguro-der)); z-index: 20; }
+.pantalla.velo { background: rgba(8, 14, 22, 0.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+#pantalla-carga { background: radial-gradient(circle at 50% 40%, #2d4b66, #0e1822); z-index: 40; }
+.panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 18px; box-shadow: var(--sombra);
+  padding: 18px 20px; max-height: calc(100dvh - 32px); overflow-y: auto; touch-action: pan-y; }
+.panel.centro { width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; align-items: stretch; text-align: center; }
+.panel.ancho { width: min(900px, 100%); }
+.panel header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.panel h2 { margin: 0; font-size: 1.35rem; }
+.titulo-juego { font-size: clamp(1.8rem, 5vw, 2.8rem); font-weight: 800; letter-spacing: 0.5px; margin: 6px 0 0;
+  background: linear-gradient(180deg, #fff3c4, #f0b429); -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.12); }
+.sub { margin: 0 0 8px; color: var(--suave); }
+.ayuda { color: var(--suave); font-size: 0.85rem; margin: 6px 0 0; line-height: 1.4; }
+.caja-carga { text-align: center; width: min(360px, 90vw); }
+#txt-carga { margin: 14px 0 10px; color: var(--suave); }
+.barra { height: 8px; background: rgba(255, 255, 255, 0.12); border-radius: 4px; overflow: hidden; }
+#barra-carga { height: 100%; width: 0; background: var(--primario); transition: width 0.25s; }
+
+.boton { appearance: none; border: 1px solid var(--borde); background: rgba(255, 255, 255, 0.08); color: var(--texto);
+  font: inherit; font-size: 1rem; padding: 11px 16px; border-radius: 12px; cursor: pointer; min-height: 46px; }
+.boton:hover { background: rgba(255, 255, 255, 0.16); }
+.boton:active { transform: scale(0.98); }
+.boton.primario { background: var(--primario); color: var(--primario-texto); border-color: transparent; font-weight: 700; }
+.boton.primario:hover { background: #f7c548; }
+.boton.grande { font-size: 1.15rem; padding: 14px; }
+.boton.peligro { color: #ffb3b0; border-color: rgba(217, 83, 79, 0.5); }
+.boton.volver { min-height: 40px; padding: 6px 14px; }
+.boton:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+
+.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.rejilla.fases { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.rejilla.personajes { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.tarjeta { position: relative; border-radius: 14px; border: 1px solid var(--borde); background: rgba(255, 255, 255, 0.06);
+  padding: 14px 10px; text-align: center; cursor: pointer; color: var(--texto); font: inherit; min-height: 120px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.tarjeta:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.tarjeta:disabled { opacity: 0.45; cursor: default; }
+.tarjeta .icono { font-size: 2.2rem; line-height: 1; }
+.tarjeta .nombre { font-weight: 700; }
+.tarjeta .detalle { font-size: 0.8rem; color: var(--suave); }
+.tarjeta.mundo { border-top: 5px solid var(--color, #888); }
+.tarjeta.elegido { outline: 3px solid var(--primario); }
+.tarjeta img { width: 100%; max-width: 96px; aspect-ratio: 3 / 5; object-fit: cover; border-radius: 10px; background: #0b121a; }
+.tarjeta .candado { position: absolute; top: 8px; right: 10px; }
+.numero-fase { font-size: 2rem; font-weight: 800; }
+.estrellas { color: rgba(255, 255, 255, 0.25); letter-spacing: 2px; }
+.estrellas .si { color: var(--oro); }
+.estrellas.grandes { font-size: 2.6rem; letter-spacing: 8px; }
+.estrellas.grandes span { display: inline-block; transform: scale(0); animation: estrella 0.35s ease-out forwards; }
+@keyframes estrella { to { transform: scale(1); } }
+.fin-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; text-align: left; margin: 4px 0 8px; }
+.fin-datos .v { text-align: right; font-weight: 700; }
+.fin-datos .record { grid-column: span 2; text-align: center; color: var(--oro); font-weight: 700; }
+.campo { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; padding: 6px 0; }
+.campo select, .campo input[type=range] { flex: 0 0 52%; font: inherit; }
+.campo select { background: #22344a; color: var(--texto); border: 1px solid var(--borde); border-radius: 8px; padding: 6px; }
+.campo input[type=checkbox] { width: 22px; height: 22px; }
+
+/* --- Marcador --- */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+.hud-caja { position: absolute; top: max(12px, var(--seguro-arr)); background: rgba(10, 18, 28, 0.55); border-radius: 12px;
+  padding: 6px 12px; font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+#hud-monedas { left: max(12px, var(--seguro-izq)); display: flex; align-items: center; gap: 8px; }
+#hud-tiempo { left: 50%; transform: translateX(-50%); }
+.icono-moneda { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6b0, #f1c40f 55%, #b8860b); display: inline-block; }
+.hud-boton { position: absolute; top: max(10px, var(--seguro-arr)); right: max(12px, var(--seguro-der)); pointer-events: auto;
+  width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--borde); background: rgba(10, 18, 28, 0.55);
+  color: #fff; font-size: 1.2rem; cursor: pointer; }
+#aviso { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); font-size: 1.4rem; font-weight: 800;
+  text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+#aviso.ver { opacity: 1; }
+#hud-monedas.pulso { animation: pulso 0.3s; }
+@keyframes pulso { 50% { transform: scale(1.15); } }
+
+/* --- Táctil --- */
+#tactil { position: fixed; inset: 0; pointer-events: none; z-index: 11; }
+#joystick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.35); }
+#palanca { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+#btn-salto { position: absolute; pointer-events: auto; right: max(28px, calc(var(--seguro-der) + 16px)); bottom: max(28px, calc(var(--seguro-aba) + 16px));
+  width: 104px; height: 104px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.6);
+  background: rgba(240, 180, 41, 0.55); color: #fff; font-size: 2.6rem; font-weight: 800; text-shadow: 0 1px 3px #000;
+  touch-action: none; }
+#btn-salto.pulsado { background: rgba(240, 180, 41, 0.9); transform: scale(0.94); }
+#pista-camara { position: absolute; right: 150px; bottom: 40px; color: rgba(255, 255, 255, 0.6); font-size: 0.8rem;
+  text-shadow: 0 1px 2px #000; transition: opacity 1s; }
+#pista-camara.oculta { opacity: 0; }
+
+#fundido { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 15; }
+#fundido.negro { opacity: 1; }
+#girar { position: fixed; inset: 0; z-index: 60; background: #0e1822; display: flex; align-items: center; justify-content: center;
+  text-align: center; font-size: 1.3rem; line-height: 2; padding: 20px; }
+#fps { position: fixed; left: 8px; bottom: 6px; z-index: 30; font: 12px monospace; color: #fff; text-shadow: 0 1px 2px #000; }
+
+@media (max-height: 480px) {
+  .panel { padding: 12px 14px; }
+  .panel.centro { gap: 7px; }
+  .boton { min-height: 40px; padding: 8px 12px; }
+  .boton.grande { padding: 10px; }
+  .titulo-juego { font-size: 1.6rem; }
+  .tarjeta { min-height: 92px; padding: 8px; }
+  .estrellas.grandes { font-size: 2rem; }
+}
