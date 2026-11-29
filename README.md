@@ -29,6 +29,11 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **5 mundos × 5 fases**: Prado, Otoño, Desierto, Nieve y Volcán. Cada fase es una semilla fija del generador con
   el bioma del mundo y una dificultad que sube poco a poco de 0 (la primera del Prado: 200 m y 13 saltos) a 1 (la
   última del Volcán: 600 m y casi 60 saltos).
+- **Cada fase es distinta de principio a fin**: el generador elige por semilla el primer bloque (entre 9 comienzos
+  fáciles), el orden de los del medio, el gran final (abismo, pared con repisas, pilares, plataformas móviles,
+  escalera de roca, trampolín o géiser, tirolina, grieta-rampa-abismo… y chimenea o planeo si el mundo tiene esa
+  habilidad) y la cumbre (meseta ancha, pico estrecho o mirador con vallas). En las 25 fases hay 15 finales y 8
+  comienzos distintos ([capturas](docs/capturas/)).
 - **Movimiento**: carrera con inercia y derrape al cambiar de sentido, salto de altura variable (soltar pronto =
   salto corto), 0,12 s de margen para saltar después de dejar el borde y salto guardado si se pulsa hasta 0,14 s
   antes de tocar el suelo. Control en el aire.
@@ -97,7 +102,7 @@ los 12 looks de ropa actual a `.glb` (piezas rígidas colgadas de una jerarquía
 animaciones, simplifica la malla, une piezas, pasa las texturas a WebP de 256 px y comprime con meshopt.
 
 ## Pruebas
-- `npm test` (28 pruebas): mecánicas nuevas con y sin cada habilidad (`test/mecanicas.test.js`), el fantasma, física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
+- `npm test` (35 pruebas): variedad entre fases (comienzos, finales y cumbres), mecánicas nuevas con y sin cada habilidad (`test/mecanicas.test.js`), el fantasma, física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
   coyote, salto guardado, peldaños y paredes, cuestas y cortados, plataformas giradas, repisas atravesables, agua y
   vacío) y el bot en las 25 fases y en 36 niveles al azar de tres dificultades.
 - `node tools/probar-navegador.mjs [fase] [carpeta]`: abre el juego en Chromium (escritorio 1280×720 y un Pixel 7 en

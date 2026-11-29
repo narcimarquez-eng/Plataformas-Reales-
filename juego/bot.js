@@ -151,9 +151,13 @@ export function planDeRuta(juego, mundo, opts = {}) {
     P.push({ x: d.x, z: d.z, y: d.y, tipo: 'eje' });
   };
   let s = 0;
+  const sUltimo = marcas.length ? marcas[marcas.length - 1].s1 + 3 : 0;
   const ejeHasta = (sFin) => {
     for (; s < sFin; s += 2) {
-      const q = ruta[s]; if (q && q.y != null) P.push({ x: q.x, z: q.z, y: q.y, tipo: 'eje' });
+      const q = ruta[s];
+      if (q && q.y != null) P.push({ x: q.x, z: q.z, y: q.y, tipo: 'eje' });
+      // (sin «y» pasados todos los saltos: el terreno no siguió el perfil previsto, pero se anda por él hasta la meta)
+      else if (q && s > sUltimo && mundo) P.push({ x: q.x, z: q.z, y: mundo.altura(q.x, q.z), tipo: 'eje' });
       // (también si su salida quedó justo detrás, en lo que se salta tras un salto: se vuelve unos metros)
       for (let k = gemas.length - 1; k >= 0; k--) if (gemas[k].desde.s < s + 2) { desvio(gemas[k]); gemas.splice(k, 1); }
     }
@@ -161,6 +165,8 @@ export function planDeRuta(juego, mundo, opts = {}) {
   for (let i = 0; i < marcas.length; i++) {
     const m = marcas[i], sl = m.sl;
     ejeHasta(m.s0 - 1);
+    // (un ramal que sale en el mismo borde del salto, antes de saltar: después ya no se puede volver, p. ej. tras una tirolina)
+    for (let k = gemas.length - 1; k >= 0; k--) if (gemas[k].desde.s <= m.s0 + 3) { desvio(gemas[k]); gemas.splice(k, 1); }
     const q = ruta[Math.min(ruta.length - 1, m.s0)];
     puntosDeSalto(sl, { x: q.tx, z: q.tz });
     s = Math.max(s, m.s1 + 3);   // y vuelta al eje un poco después del hueco (no en su borde, ni en línea recta al siguiente salto: puede cruzar agua)

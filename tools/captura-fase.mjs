@@ -1,4 +1,4 @@
-// Captura del principio de una o varias fases, desde la cámara del juego:
+// Captura del principio de una o varias fases (o del final, con FINAL=metros antes de la meta), desde la cámara del juego:
 //   node tools/captura-fase.mjs carpeta fase1 [fase2…]   (con ?calidad=media; CALIDAD=baja para la del móvil)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -17,6 +17,11 @@ for (const fase of fases) {
     const e = document.getElementById('pantalla-estreno'); if (e && !e.hidden) document.getElementById('btn-estreno').click();
     return window.__juego && window.__juego.estado() === 'jugando';
   }, null, { timeout: 180000, polling: 500 });
+  // FINAL=metros: pone al personaje en la ruta esos metros antes de la meta, mirando hacia ella (para ver la cumbre)
+  if (process.env.FINAL) await p.evaluate(m => {
+    const J = window.__juego, R = J.esc().juego.ruta, a = R[Math.max(0, R.length - 1 - m)], b = R[R.length - 1];
+    J.situar(a.x, a.z, Math.atan2(b.x - a.x, b.z - a.z));
+  }, +process.env.FINAL);
   if (process.env.AVANZAR) await p.evaluate(s => window.__juego.simular({ y: 1 }, +s), process.env.AVANZAR);
   await p.waitForTimeout(5000);
   await p.evaluate(() => window.__juego.congelar(true));

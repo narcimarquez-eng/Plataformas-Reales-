@@ -1,156 +1,156 @@
 // Semillas comprobadas con el bot (tools/elegir-semillas.mjs). No editar a mano.
 export const SEMILLAS = {
-  "mundos": "8643571672e84b5baa4ac48be19b76be686c27ab",
+  "mundos": "c714ba81e733eed28c4b8ae1c2dde1369dfc1f77",
   "fases": {
     "prado-1": {
       "semilla": 101,
-      "recorrido": 353,
-      "saltos": 23,
-      "tiempoBot": 52.4
+      "recorrido": 373,
+      "saltos": 26,
+      "tiempoBot": 62.1
     },
     "prado-2": {
       "semilla": 102,
-      "recorrido": 361,
-      "saltos": 25,
-      "tiempoBot": 58.2
+      "recorrido": 396,
+      "saltos": 23,
+      "tiempoBot": 65.3
     },
     "prado-3": {
       "semilla": 103,
-      "recorrido": 350,
-      "saltos": 23,
-      "tiempoBot": 57
+      "recorrido": 383,
+      "saltos": 29,
+      "tiempoBot": 67.5
     },
     "prado-4": {
       "semilla": 104,
-      "recorrido": 368,
-      "saltos": 25,
-      "tiempoBot": 60.2
+      "recorrido": 390,
+      "saltos": 28,
+      "tiempoBot": 61.3
     },
     "prado-5": {
       "semilla": 105,
-      "recorrido": 366,
-      "saltos": 26,
-      "tiempoBot": 61.7
+      "recorrido": 403,
+      "saltos": 29,
+      "tiempoBot": 64.6
     },
     "otono-1": {
       "semilla": 201,
-      "recorrido": 348,
-      "saltos": 26,
-      "tiempoBot": 58.5
+      "recorrido": 374,
+      "saltos": 27,
+      "tiempoBot": 60.3
     },
     "otono-2": {
       "semilla": 202,
-      "recorrido": 376,
-      "saltos": 30,
-      "tiempoBot": 61.9
+      "recorrido": 398,
+      "saltos": 31,
+      "tiempoBot": 66.4
     },
     "otono-3": {
       "semilla": 203,
-      "recorrido": 378,
-      "saltos": 33,
-      "tiempoBot": 63.9
+      "recorrido": 433,
+      "saltos": 26,
+      "tiempoBot": 67
     },
     "otono-4": {
       "semilla": 204,
-      "recorrido": 490,
-      "saltos": 42,
-      "tiempoBot": 77.6
+      "recorrido": 373,
+      "saltos": 25,
+      "tiempoBot": 63.5
     },
     "otono-5": {
       "semilla": 205,
-      "recorrido": 466,
-      "saltos": 41,
-      "tiempoBot": 79.9
+      "recorrido": 392,
+      "saltos": 27,
+      "tiempoBot": 62.3
     },
     "desierto-1": {
       "semilla": 301,
-      "recorrido": 603,
-      "saltos": 41,
-      "tiempoBot": 94.3
+      "recorrido": 471,
+      "saltos": 25,
+      "tiempoBot": 67
     },
     "desierto-2": {
       "semilla": 302,
-      "recorrido": 647,
-      "saltos": 39,
-      "tiempoBot": 103
+      "recorrido": 505,
+      "saltos": 28,
+      "tiempoBot": 74.4
     },
     "desierto-3": {
       "semilla": 303,
-      "recorrido": 633,
-      "saltos": 41,
-      "tiempoBot": 96.4
+      "recorrido": 579,
+      "saltos": 33,
+      "tiempoBot": 94.1
     },
     "desierto-4": {
       "semilla": 304,
-      "recorrido": 727,
-      "saltos": 45,
-      "tiempoBot": 107.9
+      "recorrido": 632,
+      "saltos": 35,
+      "tiempoBot": 109.6
     },
     "desierto-5": {
       "semilla": 305,
-      "recorrido": 659,
-      "saltos": 39,
-      "tiempoBot": 98.4
+      "recorrido": 634,
+      "saltos": 40,
+      "tiempoBot": 98
     },
     "nieve-1": {
       "semilla": 401,
-      "recorrido": 773,
-      "saltos": 45,
-      "tiempoBot": 115.9
+      "recorrido": 656,
+      "saltos": 46,
+      "tiempoBot": 99.9
     },
     "nieve-2": {
       "semilla": 402,
-      "recorrido": 747,
-      "saltos": 46,
-      "tiempoBot": 107.2
+      "recorrido": 711,
+      "saltos": 43,
+      "tiempoBot": 105.6
     },
     "nieve-3": {
       "semilla": 403,
-      "recorrido": 746,
-      "saltos": 51,
-      "tiempoBot": 112.4
+      "recorrido": 618,
+      "saltos": 43,
+      "tiempoBot": 94.2
     },
     "nieve-4": {
       "semilla": 404,
-      "recorrido": 813,
-      "saltos": 64,
-      "tiempoBot": 125.5
+      "recorrido": 714,
+      "saltos": 54,
+      "tiempoBot": 107.4
     },
     "nieve-5": {
       "semilla": 405,
-      "recorrido": 745,
-      "saltos": 55,
-      "tiempoBot": 113.7
+      "recorrido": 673,
+      "saltos": 41,
+      "tiempoBot": 98.9
     },
     "volcan-1": {
       "semilla": 501,
-      "recorrido": 835,
-      "saltos": 62,
-      "tiempoBot": 129.2
+      "recorrido": 620,
+      "saltos": 42,
+      "tiempoBot": 104.5
     },
     "volcan-2": {
       "semilla": 502,
-      "recorrido": 879,
-      "saltos": 66,
-      "tiempoBot": 159.6
+      "recorrido": 759,
+      "saltos": 52,
+      "tiempoBot": 127.9
     },
     "volcan-3": {
       "semilla": 503,
-      "recorrido": 816,
-      "saltos": 63,
-      "tiempoBot": 135.4
+      "recorrido": 676,
+      "saltos": 54,
+      "tiempoBot": 114.2
     },
     "volcan-4": {
       "semilla": 504,
-      "recorrido": 960,
-      "saltos": 68,
-      "tiempoBot": 160.4
+      "recorrido": 804,
+      "saltos": 49,
+      "tiempoBot": 125.1
     },
     "volcan-5": {
       "semilla": 505,
-      "recorrido": 910,
-      "saltos": 64,
-      "tiempoBot": 145.8
+      "recorrido": 653,
+      "saltos": 45,
+      "tiempoBot": 107
     }
   }
 };

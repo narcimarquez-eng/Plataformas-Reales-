@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { MUNDOS, faseAleatoria, opcionesFase, nombreDificultad } from '../juego/fases.js';
+import { MUNDOS, FASES, faseAleatoria, opcionesFase, nombreDificultad } from '../juego/fases.js';
 
 const require = createRequire(import.meta.url);
 const E = require('../js/escenario-core.js');
@@ -15,4 +15,16 @@ test('fase aleatoria: id, dificultad acotada y nivel generado con el bioma y las
   assert.equal(esc.terreno.bioma, 'desierto');
   assert.ok(esc.juego.jugable, 'el generador lo da por jugable');
   assert.deepEqual(esc.juego.habilidades, MUNDOS[2].nivel);
+});
+
+test('las fases no se parecen entre sí: comienzos, finales y cumbres variados', () => {
+  const ini = new Set(), fin = new Set(), cum = new Set();
+  for (const f of FASES) {
+    const T = E.crear(opcionesFase(f)).juego.tramos;
+    const duros = T.filter(t => t.tipo !== 'llano' && t.tipo !== 'tejados').map(t => t.tipo);
+    ini.add(duros.slice(0, 2).join('>')); fin.add(duros.slice(-3).join('>')); cum.add(T.at(-1).cumbre);
+  }
+  assert.ok(fin.size >= 10, `solo ${fin.size} finales distintos en ${FASES.length} fases`);
+  assert.ok(ini.size >= 5, `solo ${ini.size} comienzos distintos`);
+  assert.deepEqual([...cum].sort(), ['meseta', 'mirador', 'pico']);
 });
