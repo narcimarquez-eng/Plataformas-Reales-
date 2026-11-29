@@ -43,6 +43,7 @@
       <h1 class="titulo-juego">Plataformas Reales</h1>
       <p class="sub">Del valle a la cumbre, salto a salto</p>
       <button class="boton grande primario" data-ir="mundos">▶ Jugar</button>
+      <button class="boton" data-ir="aleatoria">🎲 Fase aleatoria</button>
       <button class="boton" data-ir="personaje">🧍 Personaje</button>
       <button class="boton" data-ir="ajustes">⚙ Ajustes</button>
       <p class="ayuda" id="ayuda-controles"></p>
@@ -60,6 +61,20 @@
     <div class="panel ancho">
       <header><button class="boton volver" data-ir="mundos">←</button><h2 id="titulo-mundo">Fases</h2></header>
       <div class="rejilla fases" id="lista-fases"></div>
+    </div>
+  </section>
+
+  <section class="pantalla" id="pantalla-aleatoria" hidden>
+    <div class="panel centro">
+      <header><button class="boton volver" data-ir="inicio">←</button><h2>🎲 Fase aleatoria</h2></header>
+      <p class="ayuda">Un nivel nuevo cada vez, generado al momento con el bioma y las habilidades del mundo que elijas.</p>
+      <div class="rejilla mundos-azar" id="azar-mundos"></div>
+      <label class="campo">Dificultad <span id="azar-dif-txt" class="v"></span></label>
+      <input type="range" id="azar-dif" min="0" max="1" step="0.05" value="0.3">
+      <label class="campo">Semilla
+        <span class="semilla"><input type="number" id="azar-semilla" min="1" max="999999" placeholder="al azar"><button class="boton" id="azar-dado" aria-label="Semilla al azar">🎲</button></span>
+      </label>
+      <button class="boton grande primario" id="azar-jugar">▶ Generar y jugar</button>
     </div>
   </section>
 
@@ -108,6 +123,7 @@
       <div class="fin-datos" id="fin-datos"></div>
       <button class="boton grande primario" id="btn-siguiente">Siguiente fase ▶</button>
       <button class="boton" id="btn-repetir">⟲ Repetir</button>
+      <button class="boton" id="btn-compartir" hidden>🔗 Copiar enlace de esta fase</button>
       <button class="boton" id="btn-fin-salir">☰ Fases</button>
     </div>
   </section>

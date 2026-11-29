@@ -49,6 +49,17 @@ MUNDOS.forEach((m, im) => m.fases.forEach((base, k) => {
 }));
 export const fasePorId = id => FASES.find(f => f.id === id);
 
+// Fase aleatoria: cualquier semilla del generador, con el bioma y las habilidades de un mundo y la dificultad que se
+// elija (0–1). No cuenta para abrir mundos, pero guarda su récord y su fantasma (su id lleva mundo, dificultad y semilla).
+export function faseAleatoria(mundo, dificultad, semilla) {
+  const d = Math.round(Math.min(1, Math.max(0, dificultad)) * 100) / 100;
+  return { id: `azar-${mundo.id}-${Math.round(d * 100)}-${semilla}`, mundo, numero: '🎲', semilla, dificultad: d, aleatoria: true };
+}
+export const semillaAlAzar = () => 1 + Math.floor(Math.random() * 999998);
+export function nombreDificultad(d) {
+  return d < 0.15 ? 'Paseo' : d < 0.35 ? 'Fácil' : d < 0.6 ? 'Normal' : d < 0.85 ? 'Difícil' : 'Muy difícil';
+}
+
 // Opciones para Escenario.crear. mundo y habilidades son del encargo nuevo a Mundos- (cada fase, un mundo pequeño con
 // obstáculos de las habilidades del mundo): una versión de Mundos- que no las conozca las ignora.
 export function opcionesFase(f) {

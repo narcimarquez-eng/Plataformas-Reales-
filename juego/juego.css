@@ -133,3 +133,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo)
   .tarjeta { min-height: 92px; padding: 8px; }
   .estrellas.grandes { font-size: 2rem; }
 }
+
+/* --- Fase aleatoria --- */
+.mundos-azar { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.mundos-azar .tarjeta { min-height: 70px; padding: 6px; }
+.mundos-azar .tarjeta .icono { font-size: 1.6rem; }
+#azar-dif { width: 100%; }
+.campo .v { font-weight: 700; color: var(--primario); }
+.semilla { display: flex; gap: 6px; flex: 0 0 60%; }
+.semilla input { flex: 1; min-width: 0; font: inherit; background: #22344a; color: var(--texto); border: 1px solid var(--borde); border-radius: 8px; padding: 6px 8px; }
+.semilla .boton { min-height: 38px; padding: 4px 10px; }

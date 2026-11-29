@@ -22,6 +22,10 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 | Esc o P: pausa | ⏸ arriba a la derecha | Start |
 
 ## Qué hay
+- **Fase aleatoria** (🎲 en el menú): un nivel nuevo generado al momento con el bioma y las habilidades del mundo que se
+  elija (de los abiertos), la dificultad del deslizador (de «Paseo» a «Muy difícil») y una semilla al azar o escrita.
+  Al acabar: otra aleatoria, repetir o copiar un enlace que abre esa misma fase
+  (`?azar=semilla&mundo=desierto&dif=0.6`). Guarda récord y fantasma, pero no cuenta para abrir mundos.
 - **5 mundos × 5 fases**: Prado, Otoño, Desierto, Nieve y Volcán. Cada fase es una semilla fija del generador con
   el bioma del mundo y una dificultad que sube poco a poco de 0 (la primera del Prado: 200 m y 13 saltos) a 1 (la
   última del Volcán: 600 m y casi 60 saltos).

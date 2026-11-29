@@ -12,7 +12,7 @@ import { Personaje } from './personaje.js';
 import { Sonido } from './sonido.js';
 import { Grabador, estadoFantasma } from './fantasma.js';
 import { Ambiente } from './ambiente.js';
-import { MUNDOS, FASES, NOMBRES, fasePorId, opcionesFase, tiempoOro, leerProgreso, guardarProgreso, apuntarResultado, abierta, estrellasMundo, gemasMundo, leerFantasma, guardarFantasma } from './fases.js';
+import { MUNDOS, FASES, NOMBRES, faseAleatoria, semillaAlAzar, nombreDificultad, fasePorId, opcionesFase, tiempoOro, leerProgreso, guardarProgreso, apuntarResultado, abierta, estrellasMundo, gemasMundo, leerFantasma, guardarFantasma } from './fases.js';
 
 const E = window.Escenario;
 const $ = id => document.getElementById(id);
@@ -74,13 +74,14 @@ let fase = null, esc = null, partida = null, camCtl = null;
 let pantallaAnterior = 'inicio';
 
 // --- Pantallas ---
-const PANTALLAS = ['carga', 'inicio', 'mundos', 'fases', 'personaje', 'ajustes', 'pausa', 'fin'];
+const PANTALLAS = ['carga', 'inicio', 'mundos', 'fases', 'personaje', 'ajustes', 'pausa', 'fin', 'aleatoria'];
 function mostrar(nombre) {
   if (nombre !== 'ajustes') pantallaAnterior = nombre;
   for (const p of PANTALLAS) $('pantalla-' + p).hidden = p !== nombre;
   if (nombre === 'mundos') pintarMundos();
   if (nombre === 'personaje') pintarPersonajes();
   if (nombre === 'ajustes') pintarAjustes();
+  if (nombre === 'aleatoria') pintarAleatoria();
   const btn = document.querySelector(`#pantalla-${nombre} .boton.primario, #pantalla-${nombre} .tarjeta:not(:disabled)`);
   if (btn && !tactil) btn.focus({ preventScroll: true });
 }
@@ -140,6 +141,34 @@ function pintarPersonajes() {
     l.appendChild(b);
   }
 }
+// --- Fase aleatoria: mundo (de los abiertos), dificultad y semilla ---
+const azar = { mundo: MUNDOS[0], dificultad: 0.3 };
+function pintarAleatoria() {
+  const l = $('azar-mundos'); l.innerHTML = '';
+  for (const m of MUNDOS) {
+    const ok = abierta(progreso, FASES.find(f => f.mundo === m));
+    const b = document.createElement('button');
+    b.className = 'tarjeta mundo' + (m === azar.mundo ? ' elegido' : ''); b.style.setProperty('--color', m.color); b.disabled = !ok;
+    b.innerHTML = `<span class="icono">${m.icono}</span><span class="detalle">${m.nombre}</span>`;
+    b.onclick = () => { sonido.clic(); azar.mundo = m; pintarAleatoria(); };
+    l.appendChild(b);
+  }
+  $('azar-dif').value = azar.dificultad; $('azar-dif-txt').textContent = nombreDificultad(azar.dificultad);
+}
+$('azar-dif').oninput = e => { azar.dificultad = +e.target.value; $('azar-dif-txt').textContent = nombreDificultad(azar.dificultad); };
+$('azar-dado').onclick = () => { sonido.clic(); $('azar-semilla').value = semillaAlAzar(); };
+$('azar-jugar').onclick = () => {
+  sonido.clic();
+  const v = parseInt($('azar-semilla').value, 10);
+  empezarFase(faseAleatoria(azar.mundo, azar.dificultad, v > 0 ? v : semillaAlAzar()));
+};
+// Enlace que abre directamente esta fase aleatoria
+function enlaceAleatoria(f) {
+  const u = new URL(location.href); u.search = '';
+  u.searchParams.set('azar', f.semilla); u.searchParams.set('mundo', f.mundo.id); u.searchParams.set('dif', f.dificultad);
+  return u.toString();
+}
+
 function pintarAjustes() {
   $('sel-calidad').value = ajustes.calidad; $('chk-sonido').checked = ajustes.sonido;
   $('inp-sensibilidad').value = ajustes.sensibilidad; $('chk-fps').checked = ajustes.fps;
@@ -166,11 +195,16 @@ async function cargarPersonaje() {
 // Genera el nivel de una fase y lo dibuja
 async function prepararFase(f) {
   fase = f;
-  carga(`Generando ${f.mundo.nombre} ${f.numero}…`, 0.2);
+  carga(f.aleatoria ? `Generando una fase aleatoria de ${f.mundo.nombre}…` : `Generando ${f.mundo.nombre} ${f.numero}…`, 0.2);
   $('pantalla-carga').hidden = false;
   await fotograma();
   const t0 = performance.now();
   esc = E.crear(opcionesFase(f));
+  // aleatoria: si la semilla no pasara la comprobación del generador, la siguiente
+  for (let k = 0; f.aleatoria && esc.juego && !esc.juego.jugable && k < 6; k++) {
+    Object.assign(f, faseAleatoria(f.mundo, f.dificultad, f.semilla + 1)); fase = f;
+    esc = E.crear(opcionesFase(f));
+  }
   console.info(`Nivel ${f.id} (semilla ${f.semilla}) en ${Math.round(performance.now() - t0)} ms`, esc.juego);
   carga('Dibujando el escenario…', 0.6);
   await fotograma();
@@ -236,11 +270,18 @@ $('btn-pausa').onclick = () => { sonido.clic(); pausar(); };
 $('btn-continuar').onclick = () => { sonido.clic(); jugar(); };
 $('btn-control').onclick = () => { sonido.clic(); partida.caida('menu'); partida.caidas--; jugar(); };
 $('btn-reiniciar').onclick = () => { sonido.clic(); reiniciarPartida(); jugar(); };
-$('btn-salir').onclick = () => { sonido.clic(); salirAMenu('fases'); };
+$('btn-salir').onclick = () => { sonido.clic(); salirAMenu(fase && fase.aleatoria ? 'aleatoria' : 'fases'); };
 $('btn-repetir').onclick = () => { sonido.clic(); reiniciarPartida(); jugar(); };
-$('btn-fin-salir').onclick = () => { sonido.clic(); salirAMenu('fases'); };
+$('btn-fin-salir').onclick = () => { sonido.clic(); salirAMenu(fase && fase.aleatoria ? 'aleatoria' : 'fases'); };
+$('btn-compartir').onclick = async () => {
+  sonido.clic();
+  const url = enlaceAleatoria(fase);
+  try { await navigator.clipboard.writeText(url); $('btn-compartir').textContent = '✔ Enlace copiado'; }
+  catch (e) { prompt('Enlace de esta fase:', url); }
+};
 $('btn-siguiente').onclick = () => {
   sonido.clic();
+  if (fase.aleatoria) { empezarFase(faseAleatoria(fase.mundo, fase.dificultad, semillaAlAzar())); return; }
   const i = FASES.indexOf(fase), sig = FASES[i + 1];
   if (sig) { mundoElegido = sig.mundo; empezarFase(sig); } else salirAMenu('mundos');
 };
@@ -309,14 +350,18 @@ function terminar(r) {
   if (record && grabador) { grabador.grabar(partida.cuerpo, r.tiempo + 1); guardarFantasma(fase.id, grabador.datos(r.tiempo, progreso.personaje)); }
   setTimeout(() => {
     estado = 'fin'; $('tactil').hidden = true; $('hud').hidden = true;
-    $('fin-titulo').textContent = `¡${fase.mundo.nombre} ${fase.numero} superada!`;
+    $('fin-titulo').textContent = fase.aleatoria ? `¡Fase aleatoria de ${fase.mundo.nombre} superada!` : `¡${fase.mundo.nombre} ${fase.numero} superada!`;
     $('fin-estrellas').innerHTML = [0, 1, 2].map(i => `<span class="${i < n ? 'si' : ''}" style="animation-delay:${0.15 + i * 0.25}s">★</span>`).join('');
     $('fin-datos').innerHTML = `<span>⏱ Tiempo</span><span class="v">${fmt(r.tiempo)}</span>
       <span>Estrella de tiempo</span><span class="v">${r.tiempo <= fase.tiempoOro ? '✔' : fmt(fase.tiempoOro)}</span>
       <span>🪙 Monedas</span><span class="v">${r.monedas}/${r.total}</span>
       ${r.totalGemas ? `<span>💎 Gemas</span><span class="v">${r.gemas.length}/${r.totalGemas}</span>` : ''}
-      <span>Caídas</span><span class="v">${r.caidas}</span>${record ? '<span class="record">¡Nuevo récord!</span>' : ''}`;
-    $('btn-siguiente').hidden = !FASES[FASES.indexOf(fase) + 1];
+      <span>Caídas</span><span class="v">${r.caidas}</span>${record ? '<span class="record">¡Nuevo récord!</span>' : ''}
+      ${fase.aleatoria ? `<span>🎲 Semilla</span><span class="v">${fase.semilla} · ${nombreDificultad(fase.dificultad)}</span>` : ''}`;
+    $('btn-siguiente').hidden = !fase.aleatoria && !FASES[FASES.indexOf(fase) + 1];
+    $('btn-siguiente').textContent = fase.aleatoria ? '🎲 Otra fase aleatoria' : 'Siguiente fase ▶';
+    $('btn-fin-salir').textContent = fase.aleatoria ? '🎲 Cambiar opciones' : '☰ Fases';
+    $('btn-compartir').hidden = !fase.aleatoria; $('btn-compartir').textContent = '🔗 Copiar enlace de esta fase';
     mostrar('fin');
   }, 1600);
 }
@@ -469,10 +514,12 @@ addEventListener('resize', ajustarTamano);
   personajes = await (await fetch('personajes/indice.json')).json();
   const cargaPersonaje = cargarPersonaje();
   // la fase de la dirección (?fase=prado-1) o la última abierta
-  const pedida = fasePorId(params.get('fase'));
+  // ?azar=semilla&mundo=desierto&dif=0.5: una fase aleatoria concreta (el enlace de «compartir»)
+  const mAzar = MUNDOS.find(m => m.id === params.get('mundo')) || MUNDOS[0];
+  const pedida = params.get('azar') ? faseAleatoria(mAzar, +(params.get('dif') || 0.3), parseInt(params.get('azar'), 10) || semillaAlAzar()) : fasePorId(params.get('fase'));
   const ultima = [...FASES].reverse().find(f => abierta(progreso, f)) || FASES[0];
   await prepararFase(pedida || ultima);
-  mundoElegido = fase.mundo;
+  mundoElegido = fase.mundo; azar.mundo = fase.mundo;
   await cargaPersonaje;
   requestAnimationFrame(bucle);
   if (pedida) { $('pantalla-carga').hidden = true; jugar(); }
