@@ -118,10 +118,11 @@ export class Bot {
       const sl = this.enSalto, obj = sl.caer;
       const dx = obj.x - c.pos.x, dz = obj.z - c.pos.z, dist = Math.hypot(dx, dz);
       const v = Math.hypot(c.vel.x, c.vel.z);
-      // distancia que hace falta para frenar con el control del aire (22 m/s²)
+      // distancia que hace falta para frenar empujando hacia atrás (22 m/s²)
       const frenar = v * v / (2 * 22);
       let ix = 0, iz = 0;
       if (dist > 0.15 && dist > frenar * 0.9) { ix = dx / dist; iz = dz / dist; }
+      else if (v > 0.4) { ix = -c.vel.x / v; iz = -c.vel.z / v; }   // frena empujando hacia atrás (soltar apenas frena)
       const sube = sl.salto.subida > 0.3 || sl.salto.distancia > 3.2;
       const salto = c.vel.y > 0 && (sube || this.tSalto < 0.12);
       if (c.enSuelo && this.tSalto > 0.05) { this.enSalto = null; this.i++; }

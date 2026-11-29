@@ -15,8 +15,9 @@ function simular(mundo, c, piloto, tMax = 6) {
   let antes = false;
   for (let t = 0; t < tMax; t += DT) {
     const e = piloto(c, t);
-    const ent = { x: e.x || 0, z: e.z || 0, salto: !!e.salto, saltoPulsado: !!e.salto && !antes };
+    const ent = { x: e.x || 0, z: e.z || 0, salto: !!e.salto, saltoPulsado: !!e.salto && !antes, agachar: !!e.agachar };
     antes = !!e.salto;
+    mundo.actualizar(DT);
     for (const ev of pasoFisica(c, ent, mundo, DT)) eventos.push({ ev, t, x: c.pos.x, y: c.pos.y });
     if (e.fin && e.fin(c)) break;
   }
@@ -103,15 +104,15 @@ test('salto guardado: pulsar justo antes de tocar el suelo salta al aterrizar', 
   assert.ok(saltos[1].t - aterriza.t < 0.02, 'el segundo salto sale en cuanto toca el suelo');
 });
 
-test('paredes: un peldaño de 0,3 m se sube andando; uno de 1,8 m solo saltando; una pared de 4 m no', () => {
-  for (const [alto, andando, saltando] of [[0.3, true, true], [1.8, false, true], [4, false, false]]) {
+test('paredes: 0,3 m se sube andando; 1,8 m saltando; 4 m saltando y agarrándose al borde; 6 m no', () => {
+  for (const [alto, andando, saltando] of [[0.3, true, true], [1.8, false, true], [4, false, true], [6, false, false]]) {
     const mundo = crearMundo({ altura: x => x < 0 ? 0 : alto });
     const c = crearCuerpo(-6, 0, 0); situar(c, mundo, -6, 0);
     simular(mundo, c, () => ({ x: 1 }), 2);
     assert.equal(c.pos.x > 0.5, andando, `peldaño ${alto} m andando`);
     const c2 = crearCuerpo(-6, 0, 0); situar(c2, mundo, -6, 0);
-    simular(mundo, c2, (c) => ({ x: 1, salto: c.pos.x > -1.2 }), 2);
-    assert.equal(c2.pos.x > 0.5 && Math.abs(c2.pos.y - alto) < 0.01, saltando, `peldaño ${alto} m saltando`);
+    simular(mundo, c2, (c) => ({ x: 1, salto: c.pos.x > -1.2 && c.pos.x < 0 }), 3);
+    assert.equal(c2.pos.x > 0.3 && Math.abs(c2.pos.y - alto) < 0.01, saltando, `pared de ${alto} m saltando (acaba en x=${c2.pos.x.toFixed(2)} y=${c2.pos.y.toFixed(2)})`);
   }
 });
 
