@@ -1,3 +1,5 @@
+import { arribaEn } from './fisica.js';
+
 // Cámara en tercera persona para plataformas:
 //   - gira con el ratón, el dedo o el stick derecho; si no se toca, se va poniendo poco a poco detrás de la carrera
 //   - en el aire no sube y baja con cada salto (mira a la altura del último suelo) salvo que se suba o se caiga mucho,
@@ -66,7 +68,8 @@ export class CamaraTercera {
       const x = o.x + dir.x * t, y = o.y + dir.y * t, z = o.z + dir.z * t;
       if (m.altura(x, z) + HOLGURA > y) return Math.max(1.2, t - PASO);
       for (const pl of m.cerca(x, z)) {
-        if (y > pl.abajo - 0.3 && y < pl.arriba + 0.3 && m.dentro(pl, x, z, 0.3)) return Math.max(1.2, t - PASO);
+        // (rampas, escaleras y tejados a dos aguas: su altura en ese punto, no la más alta)
+        if (y > pl.abajo - 0.3 && y < arribaEn(pl, x, z) + 0.3 && m.dentro(pl, x, z, 0.3)) return Math.max(1.2, t - PASO);
       }
     }
     return max;
