@@ -1,6 +1,6 @@
 // Semillas comprobadas con el bot (tools/elegir-semillas.mjs). No editar a mano.
 export const SEMILLAS = {
-  "mundos": "ca9570f2dd76d03c811ac8118b4c0539cd8df1f2",
+  "mundos": "0e7bf3f0eb30fc552a9ccb4992098ab2410777e6",
   "fases": {
     "prado-1": {
       "semilla": 101,
@@ -40,9 +40,9 @@ export const SEMILLAS = {
     },
     "otono-2": {
       "semilla": 202,
-      "recorrido": 323,
+      "recorrido": 324,
       "saltos": 28,
-      "tiempoBot": 51.2
+      "tiempoBot": 50.5
     },
     "otono-3": {
       "semilla": 203,
@@ -76,9 +76,9 @@ export const SEMILLAS = {
     },
     "desierto-3": {
       "semilla": 303,
-      "recorrido": 482,
-      "saltos": 38,
-      "tiempoBot": 74.5
+      "recorrido": 497,
+      "saltos": 45,
+      "tiempoBot": 79.5
     },
     "desierto-4": {
       "semilla": 304,
@@ -111,10 +111,10 @@ export const SEMILLAS = {
       "tiempoBot": 88.8
     },
     "nieve-4": {
-      "semilla": 1404,
-      "recorrido": 554,
-      "saltos": 55,
-      "tiempoBot": 94.9
+      "semilla": 404,
+      "recorrido": 555,
+      "saltos": 51,
+      "tiempoBot": 91.5
     },
     "nieve-5": {
       "semilla": 405,
@@ -126,13 +126,13 @@ export const SEMILLAS = {
       "semilla": 501,
       "recorrido": 531,
       "saltos": 48,
-      "tiempoBot": 87.4
+      "tiempoBot": 87.5
     },
     "volcan-2": {
       "semilla": 502,
-      "recorrido": 532,
-      "saltos": 55,
-      "tiempoBot": 91.8
+      "recorrido": 610,
+      "saltos": 57,
+      "tiempoBot": 98.1
     },
     "volcan-3": {
       "semilla": 503,
@@ -148,9 +148,9 @@ export const SEMILLAS = {
     },
     "volcan-5": {
       "semilla": 505,
-      "recorrido": 610,
-      "saltos": 61,
-      "tiempoBot": 103.2
+      "recorrido": 625,
+      "saltos": 64,
+      "tiempoBot": 106.4
     }
   }
 };
