@@ -101,7 +101,11 @@ export function planDeRuta(juego, mundo, opts = {}) {
     }
     // acceso a la primera casa del pueblo: por rampa o escalera de piedra se sube andando; por escalera de mano,
     // andando hacia la fachada (se agarra y trepa sola mientras se empuja hacia ella)
-    if (sl.tipo === 'acceso' && sl.medio !== 'andamio') {
+    if (sl.tipo === 'acceso' && sl.medio === 'andamio') {   // ya en el último tablón (saltos «andamio»): a la azotea
+      P.push({ x: sl.hasta.x, z: sl.hasta.z, y: sl.hasta.y, tipo: 'caer' });
+      return;
+    }
+    if (sl.tipo === 'acceso') {
       const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1;
       P.push({ x: sl.desde.x, z: sl.desde.z, y: sl.desde.y, tipo: 'eje' });
       P.push({ x: sl.hasta.x + dx / l * 0.8, z: sl.hasta.z + dz / l * 0.8, y: sl.hasta.y, tipo: 'caer' });
@@ -269,8 +273,12 @@ export class Bot {
     let pulsa = false;
     if (c.enSuelo) {
       // abajo: primero al centro, luego salto hacia la cara (y si se queda en la ladera del pie de una pared, salta)
-      const cx = p.x - c.pos.x, cz = p.z - c.pos.z, cl = Math.hypot(cx, cz);
-      if (c.pos.y < sl.desde.y + 1 && cl > 0.6 && ch.t < 3) return { x: cx / cl, z: cz / cl, salto: false, saltoPulsado: false };
+      const cx = p.x - c.pos.x, cz = p.z - c.pos.z, cl = Math.hypot(cx, cz), v = Math.hypot(c.vel.x, c.vel.z);
+      if (c.pos.y < sl.desde.y + 1 && ch.t < 4) {
+        // abajo: colocarse en el centro y pararse antes de empezar (llegue corriendo o de lado)
+        if (cl > 0.35) return { x: cx / cl * Math.min(1, cl), z: cz / cl * Math.min(1, cl), salto: false, saltoPulsado: false };
+        if (v > 0.6) return { x: 0, z: 0, salto: false, saltoPulsado: false };
+      }
       pulsa = !ch.antes;
     }
     if (c.modo === 'pared' && !ch.antes) { pulsa = true; ch.lado = 1 - ch.lado; }

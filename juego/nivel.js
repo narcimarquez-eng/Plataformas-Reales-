@@ -46,7 +46,8 @@ export function mundoDeEscenario(E, esc) {
       atravesable: !!s.atravesable, estilo: s.atravesable ? 'madera' : 'tejado' });
   }
   // rampas sueltas (elemento «rampa» de Mundos-: ancho × largo, sube hacia +z local hasta «alto»)
-  for (const e of de('rampa')) {
+  const yaSolidos = new Set(((esc.juego && esc.juego.solidos) || []).map(s => s.id));
+  for (const e of de('rampa').filter(e => !yaSolidos.has(e.id))) {
     const p = e.props;
     plataformas.push({ id: e.id, x: e.x, z: e.z, rot: (e.rotY || 0) * RAD, ancho: num(p.ancho, 2), fondo: num(p.largo, 4), abajo: base(e), arriba: base(e) + num(p.alto, 1), forma: 'caja', rampa: true, estilo: 'rampa' });
   }
