@@ -5,7 +5,11 @@ Juego de plataformas en 3D para móvil y ordenador. Los niveles los genera
 los aldeanos con ropa actual de [Armaduras-glb](https://github.com/narcimarquez-eng/Armaduras-glb).
 JavaScript sin compilación, con three.js 0.186.1 por importmap.
 
-**Cómo jugar:** sirve la carpeta por web (`npm run servir` → <http://localhost:8080>) o publícala en GitHub Pages.
+**Jugar en línea:** <https://narcimarquez-eng.github.io/Plataformas-Reales-/> (GitHub Pages, publicado desde la rama
+`ccr-063f7737-0xseqy`: cada vez que se sube algo a esa rama la web se actualiza en un par de minutos). En el móvil,
+en horizontal; desde el menú del navegador se puede «Añadir a pantalla de inicio».
+
+**Cómo jugar en local:** sirve la carpeta por web (`npm run servir` → <http://localhost:8080>) o publícala en GitHub Pages.
 Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo doble clic.
 `?fase=prado-1` en la dirección entra directo en una fase; `?calidad=baja` fuerza una calidad.
 
