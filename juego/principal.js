@@ -11,6 +11,7 @@ import { CamaraTercera } from './camara.js';
 import { Personaje } from './personaje.js';
 import { Sonido } from './sonido.js';
 import { Grabador, estadoFantasma } from './fantasma.js';
+import { Ambiente } from './ambiente.js';
 import { MUNDOS, FASES, NOMBRES, fasePorId, opcionesFase, tiempoOro, leerProgreso, guardarProgreso, apuntarResultado, abierta, estrellasMundo, gemasMundo, leerFantasma, guardarFantasma } from './fases.js';
 
 const E = window.Escenario;
@@ -39,7 +40,8 @@ let pixelRatio = Math.min(devicePixelRatio || 1, Q.pr);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = Q.sombras > 0;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+// sombras suaves: PCF suave en el ordenador; en el móvil, PCF con algo de difuminado (más barato)
+renderer.shadowMap.type = Q.escena === 'baja' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 $('lienzo').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -64,6 +66,7 @@ const personaje = new Personaje(scene);
 // el fantasma del récord: el mismo aldeano, translúcido
 const fantasma = new Personaje(scene); fantasma.hacerFantasma(); fantasma.visible = false;
 let personajes = [], datosFantasma = null, grabador = null;
+const ambiente = new Ambiente(scene, Q.escena === 'baja');
 
 // --- Estado ---
 let estado = 'carga';          // carga | menu | jugando | pausa | fin
@@ -171,7 +174,11 @@ async function prepararFase(f) {
   console.info(`Nivel ${f.id} (semilla ${f.semilla}) en ${Math.round(performance.now() - t0)} ms`, esc.juego);
   carga('Dibujando el escenario…', 0.6);
   await fotograma();
+  // hora dorada del mundo (el sol se irá moviendo mientras se juega: ver luzDinamica)
+  esc.ambiente.hora = f.mundo.luz[0];
   escena.construir(esc);
+  ponerHora(f.mundo.luz[0]);
+  ambiente.poner(f.mundo.bioma);
   if (Q.sinPradera) escena.pradera.grupo.visible = false;
   // marcas del editor que no pintan nada en el juego
   for (const el of esc.elementos) if (el.tipo === 'inicio' || el.tipo === 'camara') { const o = escena.objetos.get(el.id); if (o) o.visible = false; }
@@ -251,6 +258,7 @@ function alEvento(tipo, d) {
     case 'salto': case 'salto_pared': sonido.salto(); break;
     case 'salto_largo': sonido.salto(); sonido.desliza(); break;
     case 'voltereta': case 'doble_salto': sonido.voltereta(); break;
+    case 'impulso': sonido.planeo(); sonido.salto(); break;
     case 'pared': sonido.pared(); break;
     case 'borde': case 'escalera': sonido.agarre(); break;
     case 'trepa': sonido.brazada(); break;
@@ -336,6 +344,27 @@ function moverDibujos() {
   }
 }
 
+// --- Luz dinámica: el sol avanza por la hora dorada del mundo mientras se juega (10 minutos de una punta a otra) ---
+let horaPuesta = null;
+function luzDinamica() {
+  if (!fase || !partida) return;
+  const [h0, h1] = fase.mundo.luz, h = h0 + (h1 - h0) * Math.min(1, partida.tiempo / 600);
+  if (horaPuesta == null || Math.abs(h - horaPuesta) > 0.004) { ponerHora(h); }
+}
+// La hora de Mundos- y, encima, el color de la hora dorada del mundo: sol cálido y fuerte, cielo y suelo que rellenan
+// las sombras con tonos melocotón (no negras), niebla dorada y algo más de exposición (Mundos- la baja al atardecer)
+const _c = new THREE.Color();
+function ponerHora(h) {
+  escena.setHora(h); horaPuesta = h;
+  const t = fase.mundo.tono; if (!t) return;
+  const sol = escena.sol, hemi = escena.hemi, dia = escena._dia == null ? 1 : escena._dia;
+  sol.color.set(t.sol); sol.intensity = Math.max(sol.intensity, 3.0 + 0.6 * dia);
+  hemi.color.lerp(_c.set(t.cielo), 0.7); hemi.groundColor.lerp(_c.set(t.suelo), 0.7); hemi.intensity = Math.max(hemi.intensity, 1.35);
+  scene.fog.color.lerp(_c.set(t.niebla), 0.6); if (scene.background && scene.background.isColor) scene.background.copy(scene.fog.color);
+  renderer.toneMappingExposure = Math.max(renderer.toneMappingExposure, 0.82);
+  if (scene.environment) scene.environmentIntensity = Math.max(scene.environmentIntensity || 0, 0.35);
+}
+
 // --- Pasos: un sonido cada zancada, según el suelo ---
 let zancada = 0;
 function sonidoPasos(dt) {
@@ -390,6 +419,7 @@ function bucle(ahora) {
     }
     sonidoPasos(dt);
     actualizarHud();
+    luzDinamica();
   } else if (estado === 'pausa' && ent.pausa) jugar();
   if (partida) {
     const c = partida.cuerpo;
@@ -408,6 +438,7 @@ function bucle(ahora) {
   }
   if (tAviso > 0) { tAviso -= dt; if (tAviso <= 0) $('aviso').classList.remove('ver'); }
   escena.actualizar(dt, camara);
+  ambiente.actualizar(dt, camara);
   renderer.render(scene, camara);
   vigilarRendimiento(dt);
   if (ajustes.fps) { tFps += dt; nFps++; if (tFps > 0.5) { $('fps').textContent = `${Math.round(nFps / tFps)} fps · ${renderer.info.render.calls} dibujos · ×${pixelRatio.toFixed(2)}`; tFps = 0; nFps = 0; } }

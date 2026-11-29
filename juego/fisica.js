@@ -15,7 +15,9 @@
 // Saltos: normal (altura variable, coyote, salto guardado), largo (corriendo + agacharse), voltereta (quieto +
 // agacharse), doble (en el aire), de pared, de agua (brazada para salir) y rebote (trampolines).
 // Habilidades (c.habilidades, más los potenciadores temporales c.poten): salto_largo, salto_pared, deslizar,
-// doble_salto, planeador, velocidad, iman. Las medidas están en AJUSTES y en docs/HABILIDADES.md.
+// doble_salto, planeador, impulso (empujón en el aire), velocidad, iman. Las medidas están en AJUSTES y en
+// docs/HABILIDADES.md. Al dejar una plataforma que se mueve, el cuerpo se lleva su velocidad; si se mueve contra él,
+// lo empuja.
 
 // --- Ajustes del movimiento ---
 // Medidos para Escenario.SALTO (5 m en horizontal y 2,4 m de subida): con carrerilla el salto completo pasa 5,8 m
@@ -64,6 +66,8 @@ export const AJUSTES = {
   DESLIZA_VEL_MIN: 6,     // m/s para empezar a deslizarse agachado
   // potenciador de velocidad
   VELOCIDAD_EXTRA: 1.35,
+  // impulso en el aire (agacharse en el aire): velocidad horizontal y empujón hacia arriba
+  IMPULSO_VEL: 13, IMPULSO_SUBE: 3,
   // tirolina
   TIROLINA_MANO: 2.0, TIROLINA_ALCANCE: 0.9, TIROLINA_VEL_MAX: 16,
   // escalera de mano
@@ -227,7 +231,7 @@ export function sueloBajo(mundo, x, z, yMax) {
 
 // ¿Choca el personaje (pies en y) contra una pared en (x, z) moviéndose en la dirección (dx, dz)? Devuelve
 // null o { tipo: 'terreno' | 'plataforma', h (altura de lo que tapa), p }
-function choca(mundo, x, z, y, dx, dz, peldano = A.PELDANO) {
+function choca(mundo, x, z, y, dx, dz, peldano = A.PELDANO, ignorar = null) {
   const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
   // terreno: el punto de delante (y dos a los lados, a 45°) no puede estar más alto que un peldaño
   const lim = y + peldano;
@@ -237,7 +241,7 @@ function choca(mundo, x, z, y, dx, dz, peldano = A.PELDANO) {
   }
   // plataformas: el cuerpo (de los pies a la cabeza) se mete en su volumen (las atravesables, no)
   for (const p of mundo.cerca(x, z)) {
-    if (p.atravesable || p.abajo >= y + A.ALTO) continue;
+    if (p === ignorar || p.atravesable || p.abajo >= y + A.ALTO) continue;
     const a = arribaEn(p, x, z);
     if (a <= lim) continue;
     if (mundo.dentro(p, x, z, A.RADIO)) return { tipo: 'plataforma', h: a, p };
@@ -303,8 +307,26 @@ export function pasoFisica(c, e, mundo, dt) {
   return ev;
 }
 
+// Al dejar una plataforma que se mueve (saltando o andando), el cuerpo se lleva su velocidad
+function heredarPlataforma(c, dt) {
+  const p = c.plataforma;
+  if (!p || p.estado === 'cae' || !(p.dx || p.dz || p.dy)) return;
+  c.vel.x += p.dx / dt; c.vel.z += p.dz / dt; c.vel.y += Math.max(0, p.dy / dt);
+}
+// Una plataforma que se mueve contra el cuerpo lo empuja (en vez de atravesarlo)
+function empujarPlataformas(c, mundo) {
+  for (const p of mundo.moviles) {
+    if (p === c.plataforma || p.oculta || p.atravesable || !(p.dx || p.dz)) continue;
+    if (p.arriba <= c.pos.y + A.PELDANO || p.abajo >= c.pos.y + A.ALTO) continue;
+    if (!mundo.dentro(p, c.pos.x, c.pos.z, A.RADIO)) continue;
+    const nx = c.pos.x + p.dx, nz = c.pos.z + p.dz;
+    if (!choca(mundo, nx, nz, c.pos.y, p.dx, p.dz, A.PELDANO, p)) { c.pos.x = nx; c.pos.z = nz; }
+  }
+}
+
 // --- Suelo y aire ---
 function pasoNormal(c, e, mundo, dt, ev) {
+  if (mundo.moviles.length) empujarPlataformas(c, mundo);
   const enSuelo = c.modo === 'suelo' || c.modo === 'desliza';
   if (enSuelo) c.tCoyote = A.COYOTE; else c.tCoyote -= dt;
   let ix = e.x || 0, iz = e.z || 0;
@@ -362,6 +384,7 @@ function pasoNormal(c, e, mundo, dt, ev) {
       c.vel.x = -Math.sin(c.rumbo) * A.VOLTERETA_ATRAS; c.vel.z = -Math.cos(c.rumbo) * A.VOLTERETA_ATRAS;
       c.vel.y = vSalto(A.VOLTERETA_ALTO); c.salto = 'voltereta'; ev.push('voltereta');
     } else { c.vel.y = A.V_SALTO; c.salto = 'normal'; ev.push('salto'); }
+    heredarPlataforma(c, dt);
     c.modo = 'aire'; c.tCoyote = 0; c.tBuffer = 0; c.saltando = true; c.cortado = false;
     c.saltosAire = 0; c.puedePlanear = false; c.planeando = false;
   } else if (c.modo === 'aire' || c.modo === 'pared') {
@@ -371,7 +394,7 @@ function pasoNormal(c, e, mundo, dt, ev) {
       c.vel.x = c.pared.nx * A.PARED_IMPULSO; c.vel.z = c.pared.nz * A.PARED_IMPULSO;
       c.rumbo = Math.atan2(c.pared.nx, c.pared.nz);
       c.modo = 'aire'; c.tPared = 0; c.pared = null; c.tControl = A.PARED_CONTROL;
-      c.salto = 'pared'; c.saltando = true; c.cortado = false; c.saltosAire = 0; c.tBuffer = 0;
+      c.salto = 'pared'; c.saltando = true; c.cortado = false; c.saltosAire = 0; c.tBuffer = 0; c.impulsoUsado = false;
       ev.push('salto_pared');
     } else if (e.saltoPulsado && c.saltosAire < 1 && tiene(c, 'doble_salto')) {
       c.vel.y = vSalto(A.DOBLE_ALTO); c.saltosAire++; c.salto = 'doble'; c.saltando = true; c.cortado = false;
@@ -381,6 +404,15 @@ function pasoNormal(c, e, mundo, dt, ev) {
     } else if (e.saltoPulsado && tiene(c, 'planeador')) { c.puedePlanear = true; c.tBuffer = 0; }
   }
   const planeaba = c.planeando;
+  // impulso en el aire: al pulsar agacharse en el aire, un empujón horizontal (una vez por salto)
+  if ((c.modo === 'aire' || c.modo === 'pared') && e.agachar && !c.agacharAntes && !c.impulsoUsado && tiene(c, 'impulso')) {
+    let dx = ix, dz = iz; if (Math.hypot(dx, dz) < 0.3) { dx = Math.sin(c.rumbo); dz = Math.cos(c.rumbo); }
+    const l = Math.hypot(dx, dz);
+    c.vel.x = dx / l * A.IMPULSO_VEL; c.vel.z = dz / l * A.IMPULSO_VEL; c.vel.y = Math.max(c.vel.y, A.IMPULSO_SUBE);
+    c.rumbo = Math.atan2(dx, dz); c.impulsoUsado = true; c.modo = 'aire'; c.salto = 'impulso'; c.saltando = false;
+    ev.push('impulso');
+  }
+  c.agacharAntes = !!e.agachar;
   // planear: con el botón de salto mantenido mientras se cae (o pulsándolo otra vez en el aire)
   c.planeando = c.modo === 'aire' && !!e.salto && c.vel.y < 0 && tiene(c, 'planeador');
   if (c.planeando && !planeaba) ev.push('planeo');
@@ -462,7 +494,7 @@ function pasoNormal(c, e, mundo, dt, ev) {
   if (c.vel.y <= 0 && c.pos.y <= s.h) {
     if (!pisando) { c.vyAterrizaje = c.vel.y; ev.push('aterriza'); }
     c.pos.y = s.h; c.vel.y = 0; if (c.modo !== 'desliza') c.modo = 'suelo';
-    c.saltando = false; c.salto = null; c.planeando = false; c.puedePlanear = false; c.saltosAire = 0; c.pared = null;
+    c.saltando = false; c.salto = null; c.planeando = false; c.puedePlanear = false; c.saltosAire = 0; c.pared = null; c.impulsoUsado = false;
     // trampolín
     if (s.plataforma && s.plataforma.impulso) {
       c.vel.y = vSalto(s.plataforma.impulso * (e.salto ? 1.15 : 1)); c.modo = 'aire'; c.salto = 'rebote'; c.saltando = false;
@@ -471,7 +503,7 @@ function pasoNormal(c, e, mundo, dt, ev) {
   } else if (pisando && c.vel.y <= 0 && y0 - s.h <= Math.min(A.PEGARSE, 0.03 + A.PENDIENTE_BAJADA * Math.hypot(c.pos.x - x0, c.pos.z - z0))) {
     // cuesta abajo se sigue pegado al suelo, pero solo si la pendiente se puede bajar andando; por un cortado, se cae
     c.pos.y = s.h; c.vel.y = 0;
-  } else if (pisando) { c.modo = 'aire'; c.salto = null; }
+  } else if (pisando) { c.modo = 'aire'; c.salto = null; heredarPlataforma(c, dt); }
   c.plataforma = (c.modo === 'suelo' || c.modo === 'desliza') ? s.plataforma : null;
 
   // 8. Agua: nadar o caer

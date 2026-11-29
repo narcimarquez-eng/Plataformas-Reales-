@@ -14,13 +14,16 @@ El generador de Mundos- usa las mismas para poner solo obstáculos que se puedan
 | Pausa | Esc, P | Start | ⏸ |
 
 ## Por mundo
-| Mundo | Se estrena | Habilidades |
-|---|---|---|
-| Prado | salto largo, voltereta, agarre a bordes, nadar; trampolines y plataformas que se mueven | `salto_largo` |
-| Otoño | **salto de pared**; plataformas que caen | + `salto_pared` |
-| Desierto | **deslizarse**; corrientes de aire caliente | + `deslizar` |
-| Nieve | **doble salto**; hielo, toboganes, viento lateral | + `doble_salto` |
-| Volcán | **planeador**; géiseres, lava | + `planeador` |
+| Mundo | Se estrena | Habilidades del jugador | Obstáculos del generador |
+|---|---|---|---|
+| Prado | doble salto, salto largo, voltereta, agarre a bordes, nadar; trampolines y plataformas que se mueven | `salto_largo`, `doble_salto` | `salto_largo` |
+| Otoño | **salto de pared**; plataformas que caen | + `salto_pared` | + `salto_pared` |
+| Desierto | **deslizarse**; corrientes de aire caliente | + `deslizar` | + `deslizar` |
+| Nieve | **impulso en el aire**; hielo, toboganes, viento lateral | + `impulso` | + `doble_salto` |
+| Volcán | **planeador**; géiseres, lava | + `planeador` | + `planeador` |
+
+El jugador tiene el doble salto desde el principio (más dinámico); el generador solo pone obstáculos que lo exijan
+desde la Nieve, así que los niveles son los mismos.
 
 La primera vez que se entra en un mundo, el juego explica su habilidad nueva.
 
@@ -34,6 +37,7 @@ La primera vez que se entra en un mundo, el juego explica su habilidad nueva.
 | Agarre a bordes | en el aire, cayendo contra un borde | bordes entre 0,45 y 1,75 m por encima de los pies; arriba o saltar para subir, agacharse o atrás para soltarse. Con el salto, se suben paredes de hasta ~5 m |
 | Doble salto | saltar otra vez en el aire | el segundo sube 2,2 m más (≥ 5 m en total) |
 | Salto de pared | saltar contra una pared y volver a saltar | sube 3 m por rebote y empuja 7,5 m/s hacia fuera; se baja a 3 m/s pegado. Chimeneas de 2,6–4 m |
+| Impulso en el aire | agacharse en el aire (una vez por salto) | empujón de 13 m/s hacia donde se empuje (o hacia delante) y 3 m/s hacia arriba: con salto normal, ~10 m de largo |
 | Planeador | cayendo, mantener saltar | cae a 2,4 m/s y avanza a 7,5 m/s: desde h m de alto, ~5 + 3·h m |
 | Deslizarse | corriendo, agacharse; o en hielo, arena o barro en cuesta | poca tracción y empuje cuesta abajo (hasta 18 m/s); con la habilidad se dirige mejor |
 | Nadar | en agua nadable | 3,5 m/s; saltar = brazada para salir (llega a orillas y piedras de ≤ 0,6 m sobre el agua); la corriente arrastra |

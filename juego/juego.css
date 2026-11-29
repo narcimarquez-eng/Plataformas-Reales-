@@ -1,7 +1,8 @@
 /* Plataformas Reales: menús, marcador y controles táctiles */
 :root {
-  --fondo: #13202d; --panel: rgba(18, 30, 44, 0.88); --borde: rgba(255, 255, 255, 0.14);
-  --texto: #f3f6fa; --suave: #a9b9c9; --primario: #f0b429; --primario-texto: #2b1d00; --peligro: #d9534f;
+  --fondo: #13202d; --panel: rgba(18, 30, 44, 0.66); --borde: rgba(255, 255, 255, 0.14);
+  --texto: #f3f6fa; --suave: #b9c7d4;
+  --hud: rgba(8, 14, 22, 0.28);           /* fondo del marcador: deja ver el escenario */ --primario: #f0b429; --primario-texto: #2b1d00; --peligro: #d9534f;
   --oro: #ffd34d; --sombra: 0 10px 30px rgba(0, 0, 0, 0.45);
   --seguro-izq: env(safe-area-inset-left, 0px); --seguro-der: env(safe-area-inset-right, 0px);
   --seguro-arr: env(safe-area-inset-top, 0px); --seguro-aba: env(safe-area-inset-bottom, 0px);
@@ -16,9 +17,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo)
 /* --- Pantallas y paneles --- */
 .pantalla { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px;
   padding-left: max(16px, var(--seguro-izq)); padding-right: max(16px, var(--seguro-der)); z-index: 20; }
-.pantalla.velo { background: rgba(8, 14, 22, 0.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.pantalla.velo { background: rgba(8, 14, 22, 0.22); }
 #pantalla-carga { background: radial-gradient(circle at 50% 40%, #2d4b66, #0e1822); z-index: 40; }
 .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 18px; box-shadow: var(--sombra);
+  backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2);
   padding: 18px 20px; max-height: calc(100dvh - 32px); overflow-y: auto; touch-action: pan-y; }
 .panel.centro { width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; align-items: stretch; text-align: center; }
 .panel.ancho { width: min(900px, 100%); }
@@ -80,37 +82,38 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo)
 
 /* --- Marcador --- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
-.hud-caja { position: absolute; top: max(12px, var(--seguro-arr)); background: rgba(10, 18, 28, 0.55); border-radius: 12px;
-  padding: 6px 12px; font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+.hud-caja { position: absolute; top: max(10px, var(--seguro-arr)); background: var(--hud); border-radius: 10px;
+  padding: 4px 10px; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 #hud-monedas { left: max(12px, var(--seguro-izq)); display: flex; align-items: center; gap: 8px; }
 #hud-tiempo { left: 50%; transform: translateX(-50%); }
-#hud-gemas { left: max(12px, var(--seguro-izq)); top: calc(max(12px, var(--seguro-arr)) + 46px); }
-#hud-poten { left: 50%; transform: translateX(-50%); top: calc(max(12px, var(--seguro-arr)) + 46px); font-size: 0.95rem; color: #ffe9a8; }
+#hud-gemas { left: max(12px, var(--seguro-izq)); top: calc(max(10px, var(--seguro-arr)) + 38px); }
+#hud-poten { left: 50%; transform: translateX(-50%); top: calc(max(10px, var(--seguro-arr)) + 38px); font-size: 0.9rem; color: #ffe9a8; }
 .icono-moneda { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6b0, #f1c40f 55%, #b8860b); display: inline-block; }
-.hud-boton { position: absolute; top: max(10px, var(--seguro-arr)); right: max(12px, var(--seguro-der)); pointer-events: auto;
-  width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--borde); background: rgba(10, 18, 28, 0.55);
-  color: #fff; font-size: 1.2rem; cursor: pointer; }
-#aviso { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); font-size: 1.4rem; font-weight: 800;
-  text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
-#aviso.ver { opacity: 1; }
+.hud-boton { position: absolute; top: max(8px, var(--seguro-arr)); right: max(12px, var(--seguro-der)); pointer-events: auto;
+  width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: var(--hud);
+  color: rgba(255, 255, 255, 0.85); font-size: 1.1rem; cursor: pointer; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+#aviso { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); font-size: 1.15rem; font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+#aviso.ver { opacity: 0.92; }
 #hud-monedas.pulso { animation: pulso 0.3s; }
 @keyframes pulso { 50% { transform: scale(1.15); } }
 
 /* --- Táctil --- */
 #tactil { position: fixed; inset: 0; pointer-events: none; z-index: 11; }
 #joystick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.35); }
+  background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.25); }
 #palanca { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+  background: rgba(255, 255, 255, 0.35); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
 #btn-salto { position: absolute; pointer-events: auto; right: max(28px, calc(var(--seguro-der) + 16px)); bottom: max(28px, calc(var(--seguro-aba) + 16px));
-  width: 104px; height: 104px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.6);
-  background: rgba(240, 180, 41, 0.55); color: #fff; font-size: 2.6rem; font-weight: 800; text-shadow: 0 1px 3px #000;
-  touch-action: none; }
-#btn-salto.pulsado { background: rgba(240, 180, 41, 0.9); transform: scale(0.94); }
+  width: 100px; height: 100px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.4);
+  background: rgba(240, 180, 41, 0.22); color: rgba(255, 255, 255, 0.85); font-size: 2.4rem; font-weight: 800; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  touch-action: none; transition: background 0.1s; }
+#btn-salto.pulsado { background: rgba(240, 180, 41, 0.6); transform: scale(0.94); }
 #btn-agachar { position: absolute; pointer-events: auto; right: max(150px, calc(var(--seguro-der) + 138px)); bottom: max(24px, calc(var(--seguro-aba) + 12px));
-  width: 70px; height: 70px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.5);
-  background: rgba(80, 120, 160, 0.5); color: #fff; font-size: 1.8rem; font-weight: 800; text-shadow: 0 1px 3px #000; touch-action: none; }
-#btn-agachar.pulsado { background: rgba(80, 120, 160, 0.9); transform: scale(0.94); }
+  width: 68px; height: 68px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(80, 120, 160, 0.2); color: rgba(255, 255, 255, 0.85); font-size: 1.7rem; font-weight: 800; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); touch-action: none; }
+#btn-agachar.pulsado { background: rgba(80, 120, 160, 0.6); transform: scale(0.94); }
 #pista-camara { position: absolute; right: 240px; bottom: 40px; color: rgba(255, 255, 255, 0.6); font-size: 0.8rem;
   text-shadow: 0 1px 2px #000; transition: opacity 1s; }
 #pista-camara.oculta { opacity: 0; }

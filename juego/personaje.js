@@ -122,6 +122,7 @@ export class Personaje {
         ponTiempo('jump', u);
         if (c.planeando) { pose.abrirBrazos = 1; pose.inclinar = 0.35; }
         if (c.salto === 'largo') pose.inclinar = 0.6;          // en plancha
+        if (c.salto === 'impulso') { pose.inclinar = 0.75; pose.abrirBrazos = 0.5; }   // lanzado hacia delante
         if (c.modo === 'pared') { ponTiempo('jump', 0.45); pose.brazosArriba = 0.6; }
       }
     } else if (this.tAterriza > 0 && s < 4.5) {

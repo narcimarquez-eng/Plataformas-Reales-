@@ -4,34 +4,39 @@
 // tools/elegir-semillas.mjs entre las de aquí (o las siguientes) comprobando que el bot pasa la fase sin caerse.
 import { SEMILLAS } from './semillas.js';
 
-// habilidades: las que se tienen en el mundo (cada uno añade la suya a las de los anteriores);
+// luz: hora dorada de la fase, [al empezar, a los 10 minutos] (el sol se mueve despacio mientras se juega): por la
+// tarde (sol bajando) o al amanecer (sol subiendo), con el sol a 5–10° y sombras largas.
+// tono: color del sol, de la luz del cielo y del suelo, y de la niebla en esa hora dorada.
+// habilidades: las que tiene el jugador en el mundo (cada uno añade la suya a las de los anteriores; el doble salto,
+// desde el principio); nivel: las que se le dicen al generador para poner obstáculos (los niveles no dependen de que
+// el jugador tenga más);
 // estreno: lo que se cuenta la primera vez que se entra en el mundo.
 export const MUNDOS = [
-  { id: 'prado', nombre: 'Prado', icono: '🌿', bioma: 'templado', color: '#5cb85c',
-    habilidades: ['salto_largo'],
-    estreno: { titulo: 'Saltos de todo tipo', texto: 'Corriendo, agáchate y salta para un salto largo. Quieto, agáchate y salta para una voltereta muy alta. En el aire, choca contra un borde y agárrate; empuja hacia él o salta para subir. Y si caes al agua, nada.' },
+  { id: 'prado', tono: { sol: '#ffb36b', cielo: '#ffd9b0', suelo: '#6a5a3a', niebla: '#e8bf92' }, luz: [16.95, 17.5], nombre: 'Prado', icono: '🌿', bioma: 'templado', color: '#5cb85c',
+    habilidades: ['salto_largo', 'doble_salto'], nivel: ['salto_largo'],
+    estreno: { titulo: 'Saltos de todo tipo', texto: 'En el aire, vuelve a pulsar saltar para un doble salto. Corriendo, agáchate y salta para un salto largo; quieto, para una voltereta muy alta. Choca contra un borde en el aire y agárrate; empuja hacia él para subir. Y si caes al agua, nada.' },
     fases: [101, 102, 103, 104, 105] },
-  { id: 'otono', nombre: 'Otoño', icono: '🍂', bioma: 'otono', color: '#d9822b',
-    habilidades: ['salto_largo', 'salto_pared'],
+  { id: 'otono', tono: { sol: '#ffa65a', cielo: '#ffd0a0', suelo: '#6e4a2c', niebla: '#e2b183' }, luz: [16.9, 17.45], nombre: 'Otoño', icono: '🍂', bioma: 'otono', color: '#d9822b',
+    habilidades: ['salto_largo', 'doble_salto', 'salto_pared'], nivel: ['salto_largo', 'salto_pared'],
     estreno: { titulo: 'Nueva habilidad: salto de pared', texto: 'Salta contra una pared de roca: te quedas pegado un momento. Vuelve a saltar y rebotas hacia el otro lado. Así se suben las chimeneas.' },
     fases: [201, 202, 203, 204, 205] },
-  { id: 'desierto', nombre: 'Desierto', icono: '🏜️', bioma: 'desierto', color: '#e0b25a',
-    habilidades: ['salto_largo', 'salto_pared', 'deslizar'],
+  { id: 'desierto', tono: { sol: '#ffbe78', cielo: '#ffe0b8', suelo: '#8a6a44', niebla: '#f0cfa2' }, luz: [6.55, 7.05], nombre: 'Desierto', icono: '🏜️', bioma: 'desierto', color: '#e0b25a',
+    habilidades: ['salto_largo', 'doble_salto', 'salto_pared', 'deslizar'], nivel: ['salto_largo', 'salto_pared', 'deslizar'],
     estreno: { titulo: 'Nueva habilidad: deslizarse', texto: 'Por las laderas de arena se baja deslizándose: dirige con el mando y salta al final. Corriendo, agáchate para deslizarte por el suelo. Las corrientes de aire caliente te levantan.' },
     fases: [301, 302, 303, 304, 305] },
-  { id: 'nieve', nombre: 'Nieve', icono: '❄️', bioma: 'nevado', color: '#9fc6e8',
-    habilidades: ['salto_largo', 'salto_pared', 'deslizar', 'doble_salto'],
-    estreno: { titulo: 'Nueva habilidad: doble salto', texto: 'En el aire, vuelve a pulsar saltar para un segundo salto. Ojo con el hielo: resbala, frena con tiempo.' },
+  { id: 'nieve', tono: { sol: '#ffc58e', cielo: '#ffe3cc', suelo: '#8a8da0', niebla: '#f1d6c2' }, luz: [6.6, 7.1], nombre: 'Nieve', icono: '❄️', bioma: 'nevado', color: '#9fc6e8',
+    habilidades: ['salto_largo', 'doble_salto', 'salto_pared', 'deslizar', 'impulso'], nivel: ['salto_largo', 'salto_pared', 'deslizar', 'doble_salto'],
+    estreno: { titulo: 'Nueva habilidad: impulso en el aire', texto: 'En el aire, pulsa agacharse para lanzarte hacia delante (una vez por salto): con el doble salto llegas mucho más lejos. Ojo con el hielo: resbala, frena con tiempo.' },
     fases: [401, 402, 403, 404, 405] },
-  { id: 'volcan', nombre: 'Volcán', icono: '🌋', bioma: 'volcanico', color: '#d9534f',
-    habilidades: ['salto_largo', 'salto_pared', 'deslizar', 'doble_salto', 'planeador'],
+  { id: 'volcan', tono: { sol: '#ff8a4a', cielo: '#ffb48a', suelo: '#4a2a22', niebla: '#c9785a' }, luz: [17.1, 17.6], nombre: 'Volcán', icono: '🌋', bioma: 'volcanico', color: '#d9534f',
+    habilidades: ['salto_largo', 'doble_salto', 'salto_pared', 'deslizar', 'impulso', 'planeador'], nivel: ['salto_largo', 'salto_pared', 'deslizar', 'doble_salto', 'planeador'],
     estreno: { titulo: 'Nueva habilidad: planeador', texto: 'Cayendo, mantén pulsado saltar para planear y llegar muy lejos. Los géiseres te lanzan hacia arriba: planea desde lo alto. La lava no se nada.' },
     fases: [501, 502, 503, 504, 505] }
 ];
 
 // Nombres de las habilidades y potenciadores (para el marcador)
 export const NOMBRES = { salto_largo: 'Salto largo', salto_pared: 'Salto de pared', deslizar: 'Deslizarse', doble_salto: 'Doble salto',
-  planeador: 'Planeador', velocidad: 'Velocidad', iman: 'Imán de monedas' };
+  planeador: 'Planeador', impulso: 'Impulso en el aire', velocidad: 'Velocidad', iman: 'Imán de monedas' };
 
 // Lista plana de fases con su dificultad: sube poco a poco de la primera del Prado (0) a la última del Volcán (1)
 export const FASES = [];
@@ -47,7 +52,7 @@ export const fasePorId = id => FASES.find(f => f.id === id);
 // Opciones para Escenario.crear. mundo y habilidades son del encargo nuevo a Mundos- (cada fase, un mundo pequeño con
 // obstáculos de las habilidades del mundo): una versión de Mundos- que no las conozca las ignora.
 export function opcionesFase(f) {
-  return { plantilla: 'plataformas', semilla: f.semilla, bioma: f.mundo.bioma, dificultad: f.dificultad, mundo: true, habilidades: f.mundo.habilidades };
+  return { plantilla: 'plataformas', semilla: f.semilla, bioma: f.mundo.bioma, dificultad: f.dificultad, mundo: true, habilidades: f.mundo.nivel };
 }
 
 // Tiempo para la estrella de tiempo: el del bot (que va derecho pero sin atajos) con un 30 % de margen, o, sin

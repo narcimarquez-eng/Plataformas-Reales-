@@ -234,3 +234,29 @@ test('subir a una casa: rampa, escalera de peldaños, escalera de mano y andamio
   simular(m, c, (c, t) => { const s = (c.modo === 'suelo' && (t % 0.8) < 0.3) || c.vel.y > 0; if (s) saltos++; return { salto: s, x: c.pos.y > 4.9 ? 1 : 0, fin: enLaAzotea }; }, 8);
   assert.ok(enLaAzotea(c), `por el andamio (y=${c.pos.y.toFixed(2)}, ${c.modo})`);
 });
+
+test('plataformas móviles precisas: al saltar se conserva su velocidad y, si se mueven contra el personaje, lo empujan', () => {
+  // plataforma de 4 m que va y viene en x (amplitud 6 m, periodo 4 s: hasta ~9,4 m/s)
+  const mov = () => ({ id: 'm', x: 0, z: 0, rot: 0, ancho: 4, fondo: 4, arriba: 1, abajo: 0.5, forma: 'caja', mov: { tipo: 'vaiven', eje: [1, 0, 0], amplitud: 6, periodo: 4, fase: 0 } });
+  // salta quieto encima justo cuando va más deprisa (t = 0): aterriza lejos de donde saltó, en el sentido del movimiento
+  const m1 = crearMundo({ altura: () => -40, plataformas: [mov()] });
+  const c = crearCuerpo(0, 1, 0, 0, []); c.pos.y = 1; c.modo = 'suelo'; c.plataforma = m1.plataformas[0];
+  let xSalto = null, maxX = 0;
+  simular(m1, c, (c, t) => { if (t > 0.02 && xSalto == null) xSalto = c.pos.x; if (c.modo !== 'suelo') maxX = Math.max(maxX, c.pos.x); return { salto: t > 0.01 && t < 0.4 }; }, 0.9);
+  assert.ok(maxX - xSalto > 5, `en el aire avanza con la plataforma (${(maxX - xSalto).toFixed(1)} m)`);
+  // de pie en el suelo, la plataforma (baja, a la altura del pecho) le viene encima: lo empuja
+  const baja = Object.assign(mov(), { arriba: 1.4, abajo: 0.2, x: -3 });
+  const m2 = crearMundo({ altura: () => 0, plataformas: [baja] });
+  const d = cuerpo(m2, 1.2, 0, []);
+  simular(m2, d, () => ({}), 0.6);
+  assert.ok(d.pos.x > 1.8, `lo empuja (x=${d.pos.x.toFixed(2)})`);
+});
+
+test('impulso en el aire: agacharse en el aire da un empujón horizontal, una vez por salto', () => {
+  const mundo = hueco(10);
+  for (const [hab, pasa] of [[['impulso'], true], [[], false]]) {
+    const c = cuerpo(mundo, -14, 0, hab);
+    simular(mundo, c, (c, t) => ({ x: 1, salto: c.pos.x > -0.4 && c.vel.y >= 0, agachar: c.modo === 'aire' && c.vel.y < 2, fin: c => c.pos.y < -10 || (c.modo === 'suelo' && c.pos.x > 10) }), 4);
+    assert.equal(c.pos.x > 10 && c.pos.y === 0, pasa, `habilidades ${hab}: x=${c.pos.x.toFixed(1)} y=${c.pos.y.toFixed(1)}`);
+  }
+});
