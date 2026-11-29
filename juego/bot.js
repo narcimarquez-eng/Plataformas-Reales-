@@ -23,7 +23,7 @@ function plataformaDe(mundo, p) {
 // Lista de puntos de paso: el eje (cada 2 m donde hay suelo) y, en cada salto, el despegue y el aterrizaje.
 // Si el salto sale de una plataforma o llega a una, se toma carrerilla desde su centro y se apunta a su centro:
 // así vale aunque la plataforma sea redonda (islotes y piedras) y el salto se haya medido hasta la esquina de su caja.
-export function planDeRuta(juego, mundo) {
+export function planDeRuta(juego, mundo, opts = {}) {
   const ruta = juego.ruta, saltos = juego.saltos || [];
   // s de un punto: el del punto del eje más cercano
   const sDe = (p, desde) => {
@@ -67,29 +67,49 @@ export function planDeRuta(juego, mundo) {
     sAnt = s0;
   }
   const P = [];
-  let s = 0;
-  const ejeHasta = (sFin) => {
-    for (; s < sFin; s += 2) { const q = ruta[s]; if (q && q.y != null) P.push({ x: q.x, z: q.z, y: q.y, tipo: 'eje' }); }
-  };
-  for (let i = 0; i < marcas.length; i++) {
-    const m = marcas[i], sl = m.sl;
-    ejeHasta(m.s0 - 1);
+  // los tres puntos de un salto: carrerilla, despegue y caída
+  const puntosDeSalto = (sl, dirSiNo) => {
     const pDesde = plataformaDe(mundo, sl.desde), pHasta = plataformaDe(mundo, sl.hasta);
     const inicio = pDesde ? { x: pDesde.x, z: pDesde.z } : sl.desde;
     let caer = pHasta ? { x: pHasta.x, z: pHasta.z } : null;
     const dir = { x: (caer || sl.hasta).x - inicio.x, z: (caer || sl.hasta).z - inicio.z };
     let l = Math.hypot(dir.x, dir.z);
-    if (l < 0.01) { const q = ruta[Math.min(ruta.length - 1, m.s0)]; dir.x = q.tx; dir.z = q.tz; l = 1; }
+    if (l < 0.01) { dir.x = dirSiNo.x; dir.z = dirSiNo.z; l = 1; }
     dir.x /= l; dir.z /= l;
     // al terreno: siguiendo el salto, 1,4 m dentro de la orilla
     if (!caer) caer = { x: sl.hasta.x + dir.x * 1.4, z: sl.hasta.z + dir.z * 1.4 };
     // despegue: en el borde de la plataforma (o el que da Mundos- si sale del terreno)
     let desde = { x: sl.desde.x, z: sl.desde.z };
     if (pDesde) { const r = Math.min(pDesde.ancho, pDesde.fondo) / 2 - 0.3; desde = { x: pDesde.x + dir.x * r, z: pDesde.z + dir.z * r }; }
-    const carrera = pDesde ? { x: pDesde.x - dir.x * 0.6, z: pDesde.z - dir.z * 0.6 } : { x: desde.x - dir.x * (sl.distancia > 0.5 && sl.tipo !== "muro" ? 3 : 1.5), z: desde.z - dir.z * (sl.distancia > 0.5 && sl.tipo !== "muro" ? 3 : 1.5) };
+    const atras = sl.distancia > 0.5 && sl.tipo !== 'muro' ? 3 : 1.5;
+    const carrera = pDesde ? { x: pDesde.x - dir.x * 0.6, z: pDesde.z - dir.z * 0.6 } : { x: desde.x - dir.x * atras, z: desde.z - dir.z * atras };
     P.push({ x: carrera.x, z: carrera.z, y: sl.desde.y, tipo: 'carrera' });
     P.push({ x: desde.x, z: desde.z, y: sl.desde.y, tipo: 'salto', salto: sl, dir, caer, plataforma: pHasta });
     P.push({ x: caer.x, z: caer.z, y: sl.hasta.y, tipo: 'caer' });
+  };
+  // desvío a una gema (esc.juego.gemas): del eje al ramal de islotes, la gema y vuelta por el mismo camino
+  const gemas = opts.gemas ? (juego.gemas || []).slice() : [];
+  const desvio = (g) => {
+    const d = g.desde;
+    P.push({ x: d.x, z: d.z, y: d.y, tipo: 'eje' });
+    const q = ruta[Math.min(ruta.length - 1, d.s)], dir = { x: q.tx, z: q.tz };
+    for (const sl of g.saltos) puntosDeSalto(sl, dir);
+    P.push({ x: g.x, z: g.z, y: g.y, tipo: 'caer', gema: g.id });
+    for (const sl of g.saltos.slice().reverse()) puntosDeSalto({ tipo: sl.tipo, desde: sl.hasta, hasta: sl.desde, distancia: sl.distancia, subida: -sl.subida }, dir);
+    P.push({ x: d.x, z: d.z, y: d.y, tipo: 'eje' });
+  };
+  let s = 0;
+  const ejeHasta = (sFin) => {
+    for (; s < sFin; s += 2) {
+      const q = ruta[s]; if (q && q.y != null) P.push({ x: q.x, z: q.z, y: q.y, tipo: 'eje' });
+      for (let k = gemas.length - 1; k >= 0; k--) if (gemas[k].desde.s >= s && gemas[k].desde.s < s + 2) { desvio(gemas[k]); gemas.splice(k, 1); }
+    }
+  };
+  for (let i = 0; i < marcas.length; i++) {
+    const m = marcas[i], sl = m.sl;
+    ejeHasta(m.s0 - 1);
+    const q = ruta[Math.min(ruta.length - 1, m.s0)];
+    puntosDeSalto(sl, { x: q.tx, z: q.tz });
     s = Math.max(s, m.s1 + 3);   // y vuelta al eje un poco después del hueco (no en su borde, ni en línea recta al siguiente salto: puede cruzar agua)
   }
   ejeHasta(ruta.length);
@@ -97,8 +117,8 @@ export function planDeRuta(juego, mundo) {
 }
 
 export class Bot {
-  constructor(juego, mundo) {
-    this.plan = planDeRuta(juego, mundo);
+  constructor(juego, mundo, opts) {
+    this.plan = planDeRuta(juego, mundo, opts);
     this.i = 0; this.enSalto = null; this.tSalto = 0;
   }
   // Vuelve al punto del plan más cercano (después de reaparecer en un punto de control)
@@ -155,7 +175,7 @@ export class Bot {
 // Juega una partida entera con el bot. Devuelve { llega, tiempo, caidas, fallos: [{ salto, tipo }] }
 export function jugarConBot(partida, juego, opts = {}) {
   const DT = 1 / 120, tMax = opts.tMax || 600;
-  const bot = new Bot(juego, partida.mundo);
+  const bot = new Bot(juego, partida.mundo, { gemas: !!opts.gemas });
   const fallos = [];
   let llega = false, donde = null;
   const antes = partida.alEvento;
@@ -176,5 +196,5 @@ export function jugarConBot(partida, juego, opts = {}) {
     }
     if (fallos.length > (opts.maxFallos || 12)) break;
   }
-  return { llega, tiempo: partida.tiempo, caidas: partida.caidas, fallos, atascado };
+  return { llega, tiempo: partida.tiempo, caidas: partida.caidas, fallos, atascado, gemas: partida.gemasCogidas, totalGemas: partida.gemas.length };
 }

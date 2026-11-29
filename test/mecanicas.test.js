@@ -190,3 +190,14 @@ test('potenciadores: velocidad corre más y el doble salto sirve aunque no se te
   let m = 0; simular(mundo, d, (c, t) => { m = Math.max(m, c.pos.y); return { salto: t < 0.4 || (t > 0.5 && t < 1) }; }, 3);
   assert.ok(m > 5, `doble salto con el potenciador (${m.toFixed(1)} m)`);
 });
+
+test('tejado a dos aguas: se pisa a la altura del faldón y la cumbrera es lo más alto', async () => {
+  const { arribaEn } = await import('../juego/fisica.js');
+  const casa = { id: 'c', x: 0, z: 0, rot: 0, ancho: 8, fondo: 6, abajo: 0, alero: 3, arriba: 5, forma: 'caja' };
+  const mundo = crearMundo({ altura: () => 0, plataformas: [casa] });
+  assert.equal(arribaEn(casa, 0, 0), 5); assert.equal(arribaEn(casa, 0, 3), 3); assert.equal(arribaEn(casa, 2, 1.5), 4);
+  // cae encima a 1,5 m de la cumbrera: queda de pie a 4 m
+  const c = crearCuerpo(1, 7, 1.5, 0, []); c.modo = 'aire'; c.pos.y = 7;
+  simular(mundo, c, () => ({ fin: c => c.modo === 'suelo' }), 2);
+  assert.ok(Math.abs(c.pos.y - 4) < 0.05, `de pie en el faldón (y=${c.pos.y.toFixed(2)})`);
+});

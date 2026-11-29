@@ -77,6 +77,17 @@ await probar('escritorio', { viewport: { width: 1280, height: 720 }, deviceScale
     console.log('  se ha movido de', a, 'a', b);
     if (Math.hypot(b.x - a.x, b.z - a.z) < 3) { fallos++; console.log('  ❌ el personaje no avanza'); }
     await p.keyboard.press('Escape'); await p.waitForFunction(() => window.__juego.estado() === 'pausa', null, { timeout: 60000 }); await captura('6-pausa');
+    // vista del mundo pequeño desde el punto de vista que pone Mundos- (elemento «camara»), alejada para verlo entero
+    await p.evaluate(() => {
+      const J = window.__juego, esc = J.esc(), E = window.Escenario, cam = esc.elementos.find(e => e.tipo === 'camara');
+      const meta = esc.elementos.find(e => e.tipo === 'meta');
+      const x = cam ? cam.x : 0, z = cam ? cam.z : 0, y = E.alturaEn(esc, x, z) + (cam ? cam.props.altura : 60) + 25;
+      J.congelar(true);
+      document.getElementById('pantalla-pausa').hidden = true; document.getElementById('hud').hidden = true;
+      J.camara.position.set(x, y, z); J.camara.lookAt(meta ? meta.x * 0.5 : 0, E.alturaEn(esc, 0, 0), meta ? meta.z * 0.5 : 0);
+      J.escena.setFoco(x, z, 400);
+    });
+    await p.waitForTimeout(3000); await captura('7-vista');
   }
 });
 

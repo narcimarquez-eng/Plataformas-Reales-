@@ -39,7 +39,8 @@ export function mundoDeEscenario(E, esc) {
   }
   // sólidos sueltos (tejados de las casas del pueblo)
   for (const s of (esc.juego && esc.juego.solidos) || []) {
-    plataformas.push({ id: s.id, x: s.x, z: s.z, rot: (s.rotY || 0) * RAD, ancho: s.ancho, fondo: s.fondo, arriba: s.arriba, abajo: s.abajo, forma: s.forma || 'caja', estilo: 'tejado' });
+    plataformas.push({ id: s.id, x: s.x, z: s.z, rot: (s.rotY || 0) * RAD, ancho: s.ancho, fondo: s.fondo, arriba: s.arriba, abajo: s.abajo,
+      forma: 'caja', alero: s.forma === 'dos_aguas' ? num(s.alero, s.arriba) : undefined, estilo: 'tejado' });
   }
   const rect = e => ({ x: e.x, z: e.z, rot: (e.rotY || 0) * RAD, ancho: num(e.props.ancho, 4), largo: num(e.props.largo, num(e.props.fondo, 4)), radio: e.props.radio });
   return crearMundo({
@@ -79,7 +80,8 @@ export class Partida {
     this.controles = els.filter(e => e.tipo === 'checkpoint').sort((a, b) => a.props.orden - b.props.orden)
       .map(e => ({ id: e.id, x: e.x, z: e.z, y: E.alturaEn(esc, e.x, e.z), rumbo: (e.rotY || 0) * RAD, orden: e.props.orden, radio: Math.max(3, (e.props.ancho || 10) / 2), tocado: false }));
     const meta = els.find(e => e.tipo === 'meta');
-    this.meta = meta && { id: meta.id, x: meta.x, z: meta.z, y: E.alturaEn(esc, meta.x, meta.z), radio: Math.max(3, (meta.props.ancho || 12) / 2) };
+    // la meta cuenta al pasar bajo el arco (no en todo su ancho: con el mundo pequeño, los desvíos pasan cerca)
+    this.meta = meta && { id: meta.id, x: meta.x, z: meta.z, y: E.alturaEn(esc, meta.x, meta.z), radio: Math.min(4, Math.max(3, (meta.props.ancho || 12) / 2)) };
     this.monedas = els.filter(e => e.tipo === 'moneda').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + (e.props.tam || 1), cogida: false }));
     this.gemas = els.filter(e => e.tipo === 'gema').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + (e.props.tam || 1), cogida: false }));
     this.potenciadores = els.filter(e => e.tipo === 'potenciador').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + 1, tipo: e.props.tipo || 'velocidad', duracion: num(e.props.duracion, 12), tVuelve: 0 }));

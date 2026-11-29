@@ -73,6 +73,7 @@ A.V_SALTO = vSalto(A.ALTURA_SALTO);
 // --- Mundo de colisión ---
 // datos: { altura(x, z) → m, limite: tam/2, plataformas, aguas, zonas, vientos, geiseres, tirolinas }
 // Plataforma: { id, x, z, rot (rad), ancho, fondo, arriba, abajo, forma: 'caja' | 'elipse',
+//   alero (si es un tejado a dos aguas: arriba es la cumbrera, a lo largo del ancho),
 //   atravesable (se cruza desde abajo y de lado, solo se pisa al caer encima: repisas de madera),
 //   impulso (m: trampolín, rebota a esa altura), cae (s: cae al rato de pisarla),
 //   mov: { tipo: 'vaiven' | 'circular', eje: [dx, dy, dz], amplitud, periodo, fase } }
@@ -191,6 +192,14 @@ function moverPlataforma(p, t, dt) {
   p.dx = p.x - x0; p.dz = p.z - z0; p.dy = p.arriba - a0;
 }
 
+// Altura de la cara de arriba de una plataforma en (x, z): plana, o un tejado a dos aguas (del alero a la cumbrera,
+// que va a lo largo del ancho, en el centro del fondo)
+export function arribaEn(p, x, z) {
+  if (p.alero == null) return p.arriba;
+  const lz = (x - p.x) * p.s + (z - p.z) * p.c;
+  return p.alero + (p.arriba - p.alero) * Math.max(0, 1 - Math.abs(lz) / (p.fondo / 2));
+}
+
 const PUNTOS_APOYO = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 
 // Suelo más alto bajo el personaje que no esté por encima de yMax: { h, plataforma }
@@ -203,7 +212,8 @@ export function sueloBajo(mundo, x, z, yMax) {
   }
   if (h === -Infinity) h = mundo.altura(x, z); // dentro de una pared: el suelo del centro
   for (const p of mundo.cerca(x, z)) {
-    if (p.arriba <= yMax && p.arriba > h && mundo.dentro(p, x, z, A.MARGEN_BORDE)) { h = p.arriba; plat = p; }
+    const a = arribaEn(p, x, z);
+    if (a <= yMax && a > h && mundo.dentro(p, x, z, A.MARGEN_BORDE)) { h = a; plat = p; }
   }
   return { h, plataforma: plat };
 }
@@ -220,8 +230,10 @@ function choca(mundo, x, z, y, dx, dz, peldano = A.PELDANO) {
   }
   // plataformas: el cuerpo (de los pies a la cabeza) se mete en su volumen (las atravesables, no)
   for (const p of mundo.cerca(x, z)) {
-    if (p.atravesable || p.arriba <= lim || p.abajo >= y + A.ALTO) continue;
-    if (mundo.dentro(p, x, z, A.RADIO)) return { tipo: 'plataforma', h: p.arriba, p };
+    if (p.atravesable || p.abajo >= y + A.ALTO) continue;
+    const a = arribaEn(p, x, z);
+    if (a <= lim) continue;
+    if (mundo.dentro(p, x, z, A.RADIO)) return { tipo: 'plataforma', h: a, p };
   }
   return null;
 }
@@ -474,8 +486,9 @@ function buscarBorde(mundo, x, z, y, ux, uz) {
   let h = null;
   if (h1 > y + A.PELDANO && h1 <= y + A.AGARRE_ALTO + 0.15 && Math.abs(h2 - h1) < 0.35) h = Math.max(h1, h2);
   for (const p of mundo.cerca(x, z)) {
-    if (p.arriba > y + A.PELDANO && p.arriba <= y + A.AGARRE_ALTO + 0.15 && mundo.dentro(p, x + ux * d, z + uz * d, 0)
-      && mundo.dentro(p, x + ux * (d + 0.4), z + uz * (d + 0.4), 0)) h = h == null ? p.arriba : Math.max(h, p.arriba);
+    const a = arribaEn(p, x + ux * (d + 0.35), z + uz * (d + 0.35));
+    if (a > y + A.PELDANO && a <= y + A.AGARRE_ALTO + 0.15 && mundo.dentro(p, x + ux * d, z + uz * d, 0)
+      && mundo.dentro(p, x + ux * (d + 0.4), z + uz * (d + 0.4), 0)) h = h == null ? a : Math.max(h, a);
   }
   return h == null ? null : { h, x: x + ux * (d + 0.35), z: z + uz * (d + 0.35) };
 }
