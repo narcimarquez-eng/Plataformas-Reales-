@@ -17,7 +17,7 @@ const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const ORIGEN = path.resolve(process.argv[2] || path.join(RAIZ, '../Armaduras-glb/personajes/aldeanos'));
 const SOLO = process.argv[3] ? process.argv[3].split(',') : null;
 const DESTINO = path.join(RAIZ, 'personajes');
-const CLIPS = ['idle', 'walk', 'run', 'jump', 'victory', 'backflip', 'crouch'];
+const CLIPS = ['idle', 'walk', 'run', 'jump', 'victory', 'backflip', 'crouch', 'swim'];
 
 await MeshoptSimplifier.ready; await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({

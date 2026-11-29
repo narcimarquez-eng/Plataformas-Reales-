@@ -1,5 +1,6 @@
 // Sonidos hechos con WebAudio, sin archivos: pasos (hierba, roca, madera), salto, aterrizaje, moneda, chapuzón,
-// punto de control, caída y meta. El navegador solo deja sonar tras un toque o una tecla: se arranca con activar().
+// punto de control, caída, meta, rebote, pared, agarre, brazada, deslizar, planeo, tirolina, voltereta,
+// potenciador y gema. El navegador solo deja sonar tras un toque o una tecla: se arranca con activar().
 export class Sonido {
   constructor() { this.ctx = null; this.volumen = 0.6; this.mudo = false; }
   activar() {
@@ -44,5 +45,16 @@ export class Sonido {
   caida() { if (this._ok()) this._tono('sawtooth', 600, 90, 0.6, 0.08); }
   control() { if (this._ok()) [523, 659, 784].forEach((f, i) => this._tono('triangle', f, 0, 0.18, 0.15, i * 0.08)); }
   meta() { if (this._ok()) [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this._tono('square', f, 0, 0.2, 0.08, i * 0.11)); }
+  rebote() { if (this._ok()) { this._tono('sine', 180, 620, 0.28, 0.25); this._tono('triangle', 90, 300, 0.2, 0.15); } }
+  pared() { if (this._ok()) { this._ruido('lowpass', 700, 1, 0.08, 0.35); this._tono('triangle', 140, 90, 0.08, 0.15); } }
+  agarre() { if (this._ok()) this._ruido('bandpass', 1500, 2, 0.06, 0.25); }
+  chapuzon() { if (this._ok()) { this._ruido('lowpass', 1800, 0.6, 0.45, 0.45, 0, 250); this._tono('sine', 300, 110, 0.25, 0.12); } }
+  brazada() { if (this._ok()) this._ruido('bandpass', 900 + Math.random() * 300, 1.2, 0.18, 0.18); }
+  desliza() { if (this._ok()) this._ruido('bandpass', 2400, 0.8, 0.5, 0.18, 0, 900); }
+  planeo() { if (this._ok()) this._ruido('bandpass', 600, 0.6, 0.6, 0.15, 0, 1600); }
+  tirolina() { if (this._ok()) { this._ruido('bandpass', 3200, 6, 1.2, 0.12, 0, 4200); this._tono('sawtooth', 220, 330, 1.2, 0.03); } }
+  voltereta() { if (this._ok()) { this._tono('square', 300, 700, 0.18, 0.07); this._ruido('highpass', 2500, 0.5, 0.25, 0.08, 0, 6000); } }
+  potenciador() { if (this._ok()) [440, 554, 659, 880, 1109].forEach((f, i) => this._tono('triangle', f, 0, 0.16, 0.12, i * 0.06)); }
+  gema() { if (this._ok()) [1319, 1568, 1976, 2637].forEach((f, i) => this._tono('sine', f, 0, 0.35, 0.12, i * 0.09)); }
   clic() { if (this._ok()) this._tono('triangle', 700, 500, 0.05, 0.08); }
 }

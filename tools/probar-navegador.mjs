@@ -33,7 +33,12 @@ async function probar(nombre, contexto, acciones) {
   await ctx.close();
 }
 
-const esperarJuego = p => p.waitForFunction(() => window.__juego && window.__juego.estado() === 'jugando', null, { timeout: 120000 });
+// la primera vez en un mundo sale la presentación de su habilidad: se acepta
+const esperarJuego = p => p.waitForFunction(() => {
+  const e = document.getElementById('pantalla-estreno');
+  if (e && !e.hidden) document.getElementById('btn-estreno').click();
+  return window.__juego && window.__juego.estado() === 'jugando';
+}, null, { timeout: 120000, polling: 500 });
 const esperarMenu = p => p.waitForFunction(() => window.__juego && window.__juego.estado() === 'menu', null, { timeout: 120000 });
 const pos = p => p.evaluate(() => { const c = window.__juego.partida().cuerpo; return { x: +c.pos.x.toFixed(1), y: +c.pos.y.toFixed(1), z: +c.pos.z.toFixed(1), monedas: window.__juego.partida().cogidas }; });
 
@@ -48,7 +53,10 @@ await probar('escritorio', { viewport: { width: 1280, height: 720 }, deviceScale
     const clic = sel => p.evaluate(s => document.querySelector(s).click(), sel);
     await clic('#pantalla-inicio [data-ir="mundos"]'); await p.waitForTimeout(400); await captura('2-mundos');
     await clic('.tarjeta.mundo'); await p.waitForTimeout(400); await captura('3-fases');
-    await clic('#lista-fases .tarjeta'); await esperarJuego(p);
+    await clic('#lista-fases .tarjeta');
+    await p.waitForFunction(() => !document.getElementById('pantalla-estreno').hidden, null, { timeout: 120000 });
+    await p.waitForTimeout(800); await captura('3b-habilidad');
+    await esperarJuego(p);
     await p.waitForTimeout(3000); await captura('4-salida');
     const a = await pos(p);
     // sin GPU el navegador va a ~1 fps: la carrera se simula con el gancho del juego y luego se dibuja
@@ -57,6 +65,12 @@ await probar('escritorio', { viewport: { width: 1280, height: 720 }, deviceScale
     await p.evaluate(() => { window.__juego.simular({ y: 1, salto: true, saltoPulsado: true }, 0.35); window.__juego.congelar(true); });
     await p.waitForTimeout(1500); await captura('5-saltando');
     await p.evaluate(() => { window.__juego.congelar(false); window.__juego.simular({ y: 1, salto: true }, 1.5); });
+    // voltereta (quieto, agacharse y saltar), congelada en lo alto
+    const volt = await p.evaluate(() => { window.__juego.simular({}, 0.8); const r = window.__juego.simular({ agachar: true, salto: true, saltoPulsado: true }, 0.45); window.__juego.congelar(true); return { y: r.y, salto: window.__juego.partida().cuerpo.salto }; });
+    console.log('  voltereta:', volt);
+    if (volt.salto !== 'voltereta') { fallos++; console.log('  ❌ no hace la voltereta'); }
+    await p.waitForTimeout(1500); await captura('5b-voltereta');
+    await p.evaluate(() => { window.__juego.congelar(false); window.__juego.simular({}, 1.5); });
     // las teclas llegan al juego: W unos fotogramas
     await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW');
     const b = await pos(p);

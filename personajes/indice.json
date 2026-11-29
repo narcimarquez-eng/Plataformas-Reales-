@@ -5,7 +5,7 @@
     "miniatura": "personajes/miniaturas/streetwear.jpg",
     "nombre": "Urbano",
     "genero": "hombre",
-    "kb": 1307
+    "kb": 1304
   },
   {
     "id": "casual_denim",
@@ -13,7 +13,7 @@
     "miniatura": "personajes/miniaturas/casual_denim.jpg",
     "nombre": "Casual Vaquero (Denim)",
     "genero": "hombre",
-    "kb": 1294
+    "kb": 1291
   },
   {
     "id": "suit",
@@ -21,7 +21,7 @@
     "miniatura": "personajes/miniaturas/suit.jpg",
     "nombre": "Ejecutivo",
     "genero": "hombre",
-    "kb": 1265
+    "kb": 1263
   },
   {
     "id": "biker",
@@ -29,7 +29,7 @@
     "miniatura": "personajes/miniaturas/biker.jpg",
     "nombre": "Motero",
     "genero": "hombre",
-    "kb": 1248
+    "kb": 1246
   },
   {
     "id": "sport",
@@ -37,7 +37,7 @@
     "miniatura": "personajes/miniaturas/sport.jpg",
     "nombre": "Deportivo",
     "genero": "mujer",
-    "kb": 1256
+    "kb": 1253
   },
   {
     "id": "winter",
@@ -45,7 +45,7 @@
     "miniatura": "personajes/miniaturas/winter.jpg",
     "nombre": "Invierno",
     "genero": "hombre",
-    "kb": 1321
+    "kb": 1319
   },
   {
     "id": "summer",
@@ -53,7 +53,7 @@
     "miniatura": "personajes/miniaturas/summer.jpg",
     "nombre": "Verano",
     "genero": "mujer",
-    "kb": 1332
+    "kb": 1329
   },
   {
     "id": "college",
@@ -61,7 +61,7 @@
     "miniatura": "personajes/miniaturas/college.jpg",
     "nombre": "Universitario",
     "genero": "mujer",
-    "kb": 1374
+    "kb": 1372
   },
   {
     "id": "chic_dress",
@@ -69,7 +69,7 @@
     "miniatura": "personajes/miniaturas/chic_dress.jpg",
     "nombre": "Moda Urbana",
     "genero": "mujer",
-    "kb": 1269
+    "kb": 1266
   },
   {
     "id": "trench",
@@ -77,7 +77,7 @@
     "miniatura": "personajes/miniaturas/trench.jpg",
     "nombre": "Gabardina",
     "genero": "mujer",
-    "kb": 1323
+    "kb": 1320
   },
   {
     "id": "worker",
@@ -85,7 +85,7 @@
     "miniatura": "personajes/miniaturas/worker.jpg",
     "nombre": "Obrero",
     "genero": "hombre",
-    "kb": 1366
+    "kb": 1364
   },
   {
     "id": "doctor",
@@ -93,6 +93,6 @@
     "miniatura": "personajes/miniaturas/doctor.jpg",
     "nombre": "Médico",
     "genero": "mujer",
-    "kb": 1379
+    "kb": 1377
   }
 ]

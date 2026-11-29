@@ -11,8 +11,9 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 
 | Ordenador | Móvil (en horizontal) | Mando |
 |---|---|---|
-| WASD o flechas: moverse (Mayús: andar) | Joystick: donde apoyes el dedo, en la mitad izquierda | Stick izquierdo |
-| Espacio (o J/K): saltar; mantenerlo, más alto | Botón grande: saltar; mantenerlo, más alto | A o B |
+| WASD o flechas: moverse | Joystick: donde apoyes el dedo, en la mitad izquierda | Stick izquierdo |
+| Espacio (o J/K): saltar; mantenerlo, más alto | Botón grande: saltar; mantenerlo, más alto | A o Y |
+| Mayús, C o Ctrl: agacharse | Botón pequeño ⤓: agacharse | B, X o gatillos |
 | Arrastrar con el ratón, o Q/E: girar la cámara | Arrastrar en la derecha: girar la cámara | Stick derecho |
 | Esc o P: pausa | ⏸ arriba a la derecha | Start |
 
@@ -23,6 +24,12 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **Movimiento**: carrera con inercia y derrape al cambiar de sentido, salto de altura variable (soltar pronto =
   salto corto), 0,12 s de margen para saltar después de dejar el borde y salto guardado si se pulsa hasta 0,14 s
   antes de tocar el suelo. Control en el aire.
+- **Mecánicas y habilidades por mundo** (todo en [docs/HABILIDADES.md](docs/HABILIDADES.md)): salto largo, voltereta,
+  agarre a bordes y nadar desde el principio; salto de pared (Otoño), deslizarse (Desierto), doble salto (Nieve) y
+  planeador (Volcán). Además trampolines, géiseres, viento, plataformas que se mueven y que caen, tirolinas,
+  potenciadores (velocidad, doble salto, planeador, imán), 3 gemas por fase y el fantasma del récord. Cada mundo
+  presenta su habilidad la primera vez que se entra. Los elementos nuevos los pone el generador de Mundos- (encargo en
+  marcha en su rama `claude/plataformas-juego`); el juego ya los lee y los simula.
 - **Física medida para `Escenario.SALTO`** (5 m de largo y 2,4 m de subida): con carrerilla se pasan 5,8 m subiendo
   2,4 m a la vez, y a la misma altura más de 7 m. Así sobra margen para lo que el generador da por jugable.
 - **Colisiones** con el terreno (mapa de alturas: se suben peldaños de 45 cm andando, lo demás saltando; las cuestas
@@ -51,6 +58,7 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 | `juego/principal.js` | Arranque, menús, bucle (física a pasos fijos de 1/120 s), eventos y calidad. |
 | `juego/fisica.js` | Física y colisiones, sin three.js: la misma en el juego y en las pruebas. |
 | `juego/nivel.js` | Una fase: el escenario como mundo de colisión, monedas, puntos de control, meta, hoyos y estrellas. |
+| `juego/fantasma.js` | Graba la partida del récord y la reproduce (el «fantasma»). |
 | `juego/bot.js` | Bot que juega una fase siguiendo `esc.juego.ruta` y `esc.juego.saltos` (solo decide la entrada, como un mando). |
 | `juego/camara.js`, `juego/controles.js`, `juego/personaje.js`, `juego/sonido.js` | Cámara, controles, personaje animado y sonido. |
 | `juego/fases.js`, `juego/semillas.js` | Mundos, fases, dificultad, estrellas y progreso. Las semillas comprobadas las escribe `tools/elegir-semillas.mjs`. |
@@ -81,7 +89,7 @@ los 12 looks de ropa actual a `.glb` (piezas rígidas colgadas de una jerarquía
 animaciones, simplifica la malla, une piezas, pasa las texturas a WebP de 256 px y comprime con meshopt.
 
 ## Pruebas
-- `npm test`: física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
+- `npm test` (28 pruebas): mecánicas nuevas con y sin cada habilidad (`test/mecanicas.test.js`), el fantasma, física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
   coyote, salto guardado, peldaños y paredes, cuestas y cortados, plataformas giradas, repisas atravesables, agua y
   vacío) y el bot en las 25 fases y en 36 niveles al azar de tres dificultades.
 - `node tools/probar-navegador.mjs [fase] [carpeta]`: abre el juego en Chromium (escritorio 1280×720 y un Pixel 7 en

@@ -4,18 +4,34 @@
 // tools/elegir-semillas.mjs entre las de aquí (o las siguientes) comprobando que el bot pasa la fase sin caerse.
 import { SEMILLAS } from './semillas.js';
 
+// habilidades: las que se tienen en el mundo (cada uno añade la suya a las de los anteriores);
+// estreno: lo que se cuenta la primera vez que se entra en el mundo.
 export const MUNDOS = [
   { id: 'prado', nombre: 'Prado', icono: '🌿', bioma: 'templado', color: '#5cb85c',
+    habilidades: ['salto_largo'],
+    estreno: { titulo: 'Saltos de todo tipo', texto: 'Corriendo, agáchate y salta para un salto largo. Quieto, agáchate y salta para una voltereta muy alta. En el aire, choca contra un borde y agárrate; empuja hacia él o salta para subir. Y si caes al agua, nada.' },
     fases: [101, 102, 103, 104, 105] },
   { id: 'otono', nombre: 'Otoño', icono: '🍂', bioma: 'otono', color: '#d9822b',
+    habilidades: ['salto_largo', 'salto_pared'],
+    estreno: { titulo: 'Nueva habilidad: salto de pared', texto: 'Salta contra una pared de roca: te quedas pegado un momento. Vuelve a saltar y rebotas hacia el otro lado. Así se suben las chimeneas.' },
     fases: [201, 202, 203, 204, 205] },
   { id: 'desierto', nombre: 'Desierto', icono: '🏜️', bioma: 'desierto', color: '#e0b25a',
+    habilidades: ['salto_largo', 'salto_pared', 'deslizar'],
+    estreno: { titulo: 'Nueva habilidad: deslizarse', texto: 'Por las laderas de arena se baja deslizándose: dirige con el mando y salta al final. Corriendo, agáchate para deslizarte por el suelo. Las corrientes de aire caliente te levantan.' },
     fases: [301, 302, 303, 304, 305] },
   { id: 'nieve', nombre: 'Nieve', icono: '❄️', bioma: 'nevado', color: '#9fc6e8',
+    habilidades: ['salto_largo', 'salto_pared', 'deslizar', 'doble_salto'],
+    estreno: { titulo: 'Nueva habilidad: doble salto', texto: 'En el aire, vuelve a pulsar saltar para un segundo salto. Ojo con el hielo: resbala, frena con tiempo.' },
     fases: [401, 402, 403, 404, 405] },
   { id: 'volcan', nombre: 'Volcán', icono: '🌋', bioma: 'volcanico', color: '#d9534f',
+    habilidades: ['salto_largo', 'salto_pared', 'deslizar', 'doble_salto', 'planeador'],
+    estreno: { titulo: 'Nueva habilidad: planeador', texto: 'Cayendo, mantén pulsado saltar para planear y llegar muy lejos. Los géiseres te lanzan hacia arriba: planea desde lo alto. La lava no se nada.' },
     fases: [501, 502, 503, 504, 505] }
 ];
+
+// Nombres de las habilidades y potenciadores (para el marcador)
+export const NOMBRES = { salto_largo: 'Salto largo', salto_pared: 'Salto de pared', deslizar: 'Deslizarse', doble_salto: 'Doble salto',
+  planeador: 'Planeador', velocidad: 'Velocidad', iman: 'Imán de monedas' };
 
 // Lista plana de fases con su dificultad: sube poco a poco de la primera del Prado (0) a la última del Volcán (1)
 export const FASES = [];
@@ -28,9 +44,10 @@ MUNDOS.forEach((m, im) => m.fases.forEach((base, k) => {
 }));
 export const fasePorId = id => FASES.find(f => f.id === id);
 
-// Opciones para Escenario.crear
+// Opciones para Escenario.crear. mundo y habilidades son del encargo nuevo a Mundos- (cada fase, un mundo pequeño con
+// obstáculos de las habilidades del mundo): una versión de Mundos- que no las conozca las ignora.
 export function opcionesFase(f) {
-  return { plantilla: 'plataformas', semilla: f.semilla, bioma: f.mundo.bioma, dificultad: f.dificultad };
+  return { plantilla: 'plataformas', semilla: f.semilla, bioma: f.mundo.bioma, dificultad: f.dificultad, mundo: true, habilidades: f.mundo.habilidades };
 }
 
 // Tiempo para la estrella de tiempo: el del bot (que va derecho pero sin atajos) con un 30 % de margen, o, sin
@@ -44,8 +61,9 @@ export function tiempoOro(esc, fase) {
 // --- Progreso (localStorage; si no se puede guardar, el juego sigue sin guardar) ---
 const CLAVE = 'plataformas-reales.progreso.v1';
 export function leerProgreso() {
-  try { return Object.assign({ fases: {}, personaje: 'streetwear', ajustes: {} }, JSON.parse(localStorage.getItem(CLAVE) || '{}')); }
-  catch (e) { return { fases: {}, personaje: 'streetwear', ajustes: {} }; }
+  const nuevo = () => ({ fases: {}, personaje: 'streetwear', ajustes: {}, vistos: {} });
+  try { return Object.assign(nuevo(), JSON.parse(localStorage.getItem(CLAVE) || '{}')); }
+  catch (e) { return nuevo(); }
 }
 export function guardarProgreso(p) { try { localStorage.setItem(CLAVE, JSON.stringify(p)); } catch (e) { /* sin guardado */ } }
 
@@ -56,7 +74,9 @@ export function apuntarResultado(p, faseId, res) {
   p.fases[faseId] = {
     estrellas: Math.max(a.estrellas || 0, res.estrellas),
     tiempo: record ? +res.tiempo.toFixed(2) : a.tiempo,
-    monedas: Math.max(a.monedas || 0, res.monedas)
+    monedas: Math.max(a.monedas || 0, res.monedas),
+    gemas: Array.from(new Set([...(a.gemas || []), ...(res.gemas || [])])),
+    totalGemas: res.totalGemas || a.totalGemas || 0
   };
   guardarProgreso(p);
   return record;
@@ -67,6 +87,15 @@ export function abierta(p, f) {
   const i = FASES.indexOf(f);
   return i === 0 || !!p.fases[FASES[i - 1].id];
 }
+export function gemasMundo(p, m) {
+  return m.fases.reduce((s, _, k) => { const r = p.fases[`${m.id}-${k + 1}`] || {}; return [s[0] + (r.gemas || []).length, s[1] + (r.totalGemas || 0)]; }, [0, 0]);
+}
+
+// --- Fantasma del récord: posiciones a 10 por segundo, guardadas aparte (una clave por fase) ---
+const CLAVE_FANTASMA = 'plataformas-reales.fantasma.';
+export function leerFantasma(faseId) { try { return JSON.parse(localStorage.getItem(CLAVE_FANTASMA + faseId) || 'null'); } catch (e) { return null; } }
+export function guardarFantasma(faseId, f) { try { localStorage.setItem(CLAVE_FANTASMA + faseId, JSON.stringify(f)); } catch (e) { /* sin sitio */ } }
+
 export function estrellasMundo(p, m) {
   return m.fases.reduce((s, _, k) => s + ((p.fases[`${m.id}-${k + 1}`] || {}).estrellas || 0), 0);
 }

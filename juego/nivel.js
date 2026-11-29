@@ -1,8 +1,14 @@
-// Una fase: el escenario de Mundos- convertido en mundo de colisión, y el estado de la partida (monedas, puntos de
-// control, meta, cronómetro). Sin three.js ni DOM: lo usan el juego y las pruebas de Node.
+// Una fase: el escenario de Mundos- convertido en mundo de colisión, y el estado de la partida (monedas, gemas,
+// potenciadores, puntos de control, meta, cronómetro). Sin three.js ni DOM: lo usan el juego y las pruebas de Node.
+//
+// Lee los elementos de la plantilla de plataformas de Mundos- (docs/FORMATO-ESCENARIO.md de Mundos-):
+//   plataforma (estilo islote/piedra/madera; props.movimiento y props.cae), agua (props.nadable, lava, corriente),
+//   trampolin, geiser, zona_deslizar, viento, tirolina, potenciador, gema, y esc.juego.solidos (tejados de casas).
+// Si una versión de Mundos- no trae alguno, simplemente no aparece.
 import { crearMundo, crearCuerpo, situar, pasoFisica } from './fisica.js';
 
 const RAD = Math.PI / 180;
+const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
 
 // Parte de arriba y de abajo de cada estilo de plataforma, como las dibuja js/escena-3d.js (plataformaNatural)
 function solidoPlataforma(E, esc, el) {
@@ -12,44 +18,75 @@ function solidoPlataforma(E, esc, el) {
   else if (p.estilo === 'islote') { forma = 'elipse'; abajo = arriba - Math.max(2.2, Math.min(p.ancho, p.fondo) * 0.75); }
   else if (p.estilo === 'piedra') { forma = 'elipse'; abajo = arriba - Math.max(1.2, p.grosor * 1.6); }
   else abajo = base;
-  // las repisas de madera (tablones de 35 cm) se atraviesan desde abajo: en la pared están unas encima de otras
+  // las repisas de madera (tablones de 35 cm) se atraviesan desde abajo
   const atravesable = p.estilo === 'madera';
-  return { id: el.id, x: el.x, z: el.z, rot: (el.rotY || 0) * RAD, ancho: p.ancho * (el.escala || 1), fondo: p.fondo * (el.escala || 1), arriba, abajo, forma, atravesable, estilo: p.estilo || 'color' };
+  const s = { id: el.id, x: el.x, z: el.z, rot: (el.rotY || 0) * RAD, ancho: p.ancho * (el.escala || 1), fondo: p.fondo * (el.escala || 1), arriba, abajo, forma, atravesable, estilo: p.estilo || 'color', y0: base };
+  const m = p.movimiento;
+  if (m && m.periodo) s.mov = { tipo: m.tipo || 'vaiven', eje: m.eje || [1, 0, 0], amplitud: num(m.amplitud, 2), periodo: m.periodo, fase: num(m.fase, 0) };
+  if (p.cae) s.cae = num(p.cae, 0.8);
+  return s;
 }
 
 // Mundo de colisión de un escenario (E = Escenario de Mundos-)
 export function mundoDeEscenario(E, esc) {
-  const els = esc.elementos;
+  const els = esc.elementos, base = el => E.alturaEn(esc, el.x, el.z) + (el.y || 0);
+  const de = t => els.filter(e => e.tipo === t);
+  const plataformas = de('plataforma').map(e => solidoPlataforma(E, esc, e));
+  // trampolines: un disco que rebota
+  for (const e of de('trampolin')) {
+    const p = e.props, r = num(p.radio, num(p.ancho, 2) / 2), alto = num(p.alto, 0.6);
+    plataformas.push({ id: e.id, x: e.x, z: e.z, rot: 0, ancho: r * 2, fondo: r * 2, arriba: base(e) + alto, abajo: base(e), forma: 'elipse', impulso: num(p.impulso, 6), estilo: 'trampolin', y0: base(e) });
+  }
+  // sólidos sueltos (tejados de las casas del pueblo)
+  for (const s of (esc.juego && esc.juego.solidos) || []) {
+    plataformas.push({ id: s.id, x: s.x, z: s.z, rot: (s.rotY || 0) * RAD, ancho: s.ancho, fondo: s.fondo, arriba: s.arriba, abajo: s.abajo, forma: s.forma || 'caja', estilo: 'tejado' });
+  }
+  const rect = e => ({ x: e.x, z: e.z, rot: (e.rotY || 0) * RAD, ancho: num(e.props.ancho, 4), largo: num(e.props.largo, num(e.props.fondo, 4)), radio: e.props.radio });
   return crearMundo({
     altura: (x, z) => E.alturaEn(esc, x, z),
     limite: esc.terreno.tam / 2,
-    plataformas: els.filter(e => e.tipo === 'plataforma').map(e => solidoPlataforma(E, esc, e)),
-    aguas: els.filter(e => e.tipo === 'agua').map(e => ({
-      id: e.id, x: e.x, z: e.z, rot: (e.rotY || 0) * RAD, ancho: e.props.ancho, largo: e.props.largo,
-      nivel: E.alturaEn(esc, e.x, e.z) + (e.y || 0), lava: !!e.props.lava
-    }))
+    plataformas,
+    aguas: de('agua').map(e => {
+      const p = e.props, rot = (e.rotY || 0) * RAD, v = num(p.corriente, 0) * 1.2;
+      return {
+        id: e.id, x: e.x, z: e.z, rot, ancho: p.ancho, largo: p.largo, nivel: base(e),
+        lava: !!p.lava, nadable: !p.lava && p.nadable !== false,
+        // la corriente va hacia −z local del rectángulo (como se mueve la textura del agua)
+        corriente: v ? [-Math.sin(rot) * v, -Math.cos(rot) * v] : null
+      };
+    }),
+    zonas: de('zona_deslizar').map(e => Object.assign(rect(e), { superficie: e.props.superficie || 'hielo' })),
+    vientos: de('viento').map(e => {
+      const d = e.props.direccion || [0, 1, 0], l = Math.hypot(d[0], d[1], d[2]) || 1;
+      return Object.assign(rect(e), { base: base(e), alto: num(e.props.alto, 20), dir: [d[0] / l, d[1] / l, d[2] / l], fuerza: num(e.props.fuerza, 20) });
+    }),
+    geiseres: de('geiser').map(e => ({ id: e.id, x: e.x, z: e.z, radio: num(e.props.radio, 1.2), base: base(e), alto: num(e.props.impulso, 8), periodo: num(e.props.periodo, 0), activo: e.props.activo, fase: num(e.props.fase, 0) })),
+    tirolinas: de('tirolina').filter(e => e.props.hasta).map(e => ({ id: e.id, a: { x: e.x, y: base(e) + num(e.props.alto, 4), z: e.z }, b: e.props.hasta }))
   });
 }
 
 // Partida en una fase. Avisa de lo que pasa con alEvento(tipo, datos).
+// opts: { alEvento, habilidades: [...] }
 export class Partida {
   constructor(E, esc, opts) {
     opts = opts || {};
     this.E = E; this.esc = esc; this.alEvento = opts.alEvento || (() => {});
+    this.habilidades = opts.habilidades || ['salto_largo'];
     this.mundo = mundoDeEscenario(E, esc);
-    const els = esc.elementos;
+    const els = esc.elementos, alto = e => E.alturaEn(esc, e.x, e.z) + (e.y || 0);
     const inicio = els.find(e => e.tipo === 'inicio') || { x: 0, z: 0, rotY: 0 };
     this.inicio = { x: inicio.x, z: inicio.z, rumbo: (inicio.rotY || 0) * RAD, orden: 0 };
     this.controles = els.filter(e => e.tipo === 'checkpoint').sort((a, b) => a.props.orden - b.props.orden)
       .map(e => ({ id: e.id, x: e.x, z: e.z, y: E.alturaEn(esc, e.x, e.z), rumbo: (e.rotY || 0) * RAD, orden: e.props.orden, radio: Math.max(3, (e.props.ancho || 10) / 2), tocado: false }));
     const meta = els.find(e => e.tipo === 'meta');
     this.meta = meta && { id: meta.id, x: meta.x, z: meta.z, y: E.alturaEn(esc, meta.x, meta.z), radio: Math.max(3, (meta.props.ancho || 12) / 2) };
-    this.monedas = els.filter(e => e.tipo === 'moneda')
-      .map(e => ({ id: e.id, x: e.x, z: e.z, y: E.alturaEn(esc, e.x, e.z) + (e.y || 0) + (e.props.tam || 1), cogida: false }));
-    this.cuerpo = crearCuerpo(0, 0, 0, this.inicio.rumbo);
+    this.monedas = els.filter(e => e.tipo === 'moneda').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + (e.props.tam || 1), cogida: false }));
+    this.gemas = els.filter(e => e.tipo === 'gema').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + (e.props.tam || 1), cogida: false }));
+    this.potenciadores = els.filter(e => e.tipo === 'potenciador').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + 1, tipo: e.props.tipo || 'velocidad', duracion: num(e.props.duracion, 12), tVuelve: 0 }));
+    this.cuerpo = crearCuerpo(0, 0, 0, this.inicio.rumbo, this.habilidades);
     situar(this.cuerpo, this.mundo, this.inicio.x, this.inicio.z, this.inicio.rumbo);
     this.reaparicion = this.inicio;
-    this.tiempo = 0; this.caidas = 0; this.terminada = false; this.cogidas = 0;
+    this.tiempo = 0; this.caidas = 0; this.terminada = false; this.cogidas = 0; this.gemasCogidas = 0;
     this.empezada = false;
     this.hoyos = crearDetectorHoyos(esc.juego && esc.juego.ruta);
   }
@@ -60,17 +97,31 @@ export class Partida {
     if (this.terminada) return [];
     if (!this.empezada && (Math.hypot(entrada.x || 0, entrada.z || 0) > 0.05 || entrada.saltoPulsado)) this.empezada = true;
     if (this.empezada) this.tiempo += dt;
+    this.mundo.actualizar(dt);
     const c = this.cuerpo, ev = pasoFisica(c, entrada, this.mundo, dt);
     for (const e of ev) this.alEvento(e, c);
     if (ev.includes('agua') || ev.includes('vacio')) { this.caida(ev.includes('agua') ? 'agua' : 'vacio'); return ev; }
     const p = c.pos;
-    // en un hoyo junto a la ruta del que no se puede salir (una grieta poco honda, el pie de un cortado)
-    if (c.enSuelo && this.hoyos && this.hoyos(p.x, p.z, p.y)) { this.alEvento('hoyo', c); this.caida('hoyo'); return ev; }
-    // monedas: a 1,3 m del centro del cuerpo
+    // en un hoyo junto a la ruta del que no se puede salir (una grieta poco honda, el pie de un cortado, el río del
+    // fondo de un cañón)
+    if ((c.enSuelo || c.modo === 'nado') && this.hoyos && this.hoyos(p.x, p.z, p.y)) { this.alEvento('hoyo', c); this.caida('hoyo'); return ev; }
+    // monedas (con el imán, desde lejos) y gemas
+    const radio = c.poten.iman > 0 ? 7 : 1.3;
     for (const m of this.monedas) {
       if (m.cogida) continue;
       const dx = m.x - p.x, dz = m.z - p.z, dy = m.y - (p.y + 0.9);
-      if (dx * dx + dz * dz < 1.3 * 1.3 && Math.abs(dy) < 1.6) { m.cogida = true; this.cogidas++; this.alEvento('moneda', m); }
+      if (dx * dx + dz * dz < radio * radio && Math.abs(dy) < Math.max(1.6, radio * 0.6)) { m.cogida = true; this.cogidas++; this.alEvento('moneda', m); }
+    }
+    for (const g of this.gemas) {
+      if (g.cogida) continue;
+      if (Math.hypot(g.x - p.x, g.z - p.z) < 1.5 && Math.abs(g.y - (p.y + 0.9)) < 1.8) { g.cogida = true; this.gemasCogidas++; this.alEvento('gema', g); }
+    }
+    // potenciadores: vuelven a salir a los 20 s
+    for (const q of this.potenciadores) {
+      if (q.tVuelve > 0) { q.tVuelve -= dt; if (q.tVuelve <= 0) this.alEvento('potenciador_vuelve', q); continue; }
+      if (Math.hypot(q.x - p.x, q.z - p.z) < 1.4 && Math.abs(q.y - (p.y + 0.9)) < 1.8) {
+        c.poten[q.tipo] = q.duracion; q.tVuelve = 20; this.alEvento('potenciador', q);
+      }
     }
     // puntos de control: en el suelo, dentro del arco
     for (const k of this.controles) {
@@ -82,23 +133,26 @@ export class Partida {
       }
     }
     if (this.meta && Math.hypot(this.meta.x - p.x, this.meta.z - p.z) < this.meta.radio && Math.abs(p.y - this.meta.y) < 4) {
-      this.terminada = true; this.alEvento('meta', { tiempo: this.tiempo, monedas: this.cogidas, total: this.totalMonedas, caidas: this.caidas });
+      this.terminada = true;
+      this.alEvento('meta', { tiempo: this.tiempo, monedas: this.cogidas, total: this.totalMonedas, caidas: this.caidas,
+        gemas: this.gemas.filter(g => g.cogida).map(g => g.id), totalGemas: this.gemas.length });
     }
     return ev;
   }
 
-  // Caer al agua o al vacío: vuelve al último punto de control
+  // Caer al agua o al vacío: vuelve al último punto de control (los potenciadores se pierden)
   caida(tipo) {
     this.caidas++;
     const r = this.reaparicion;
     situar(this.cuerpo, this.mundo, r.x, r.z, r.rumbo);
+    this.cuerpo.poten = {};
     this.alEvento('reaparece', { tipo, punto: r });
   }
 }
 
 // Detector de hoyos: con la ruta de Mundos- (esc.juego.ruta, el eje cada metro con la altura del suelo transitable),
-// estar de pie más de HOYO m por debajo de todo el eje que pasa a menos de 4 m es haberse caído a un sitio del que no
-// se sale saltando. Al pie de la pared o de un escalón no salta, porque el eje de antes del obstáculo está a esa altura.
+// estar de pie (o nadando) más de HOYO m por debajo de todo el eje que pasa a menos de 4 m es haberse caído a un sitio
+// del que no se sale saltando. Al pie de la pared o de un escalón no salta, porque el eje de antes está a esa altura.
 const HOYO = 2.8;
 function crearDetectorHoyos(ruta) {
   if (!ruta || !ruta.length) return null;

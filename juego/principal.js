@@ -10,7 +10,8 @@ import { Controles, esTactil } from './controles.js';
 import { CamaraTercera } from './camara.js';
 import { Personaje } from './personaje.js';
 import { Sonido } from './sonido.js';
-import { MUNDOS, FASES, fasePorId, opcionesFase, tiempoOro, leerProgreso, guardarProgreso, apuntarResultado, abierta, estrellasMundo } from './fases.js';
+import { Grabador, estadoFantasma } from './fantasma.js';
+import { MUNDOS, FASES, NOMBRES, fasePorId, opcionesFase, tiempoOro, leerProgreso, guardarProgreso, apuntarResultado, abierta, estrellasMundo, gemasMundo, leerFantasma, guardarFantasma } from './fases.js';
 
 const E = window.Escenario;
 const $ = id => document.getElementById(id);
@@ -54,10 +55,12 @@ if (Q.sombras) { escena.sol.shadow.mapSize.set(Q.sombras, Q.sombras); if (escena
 
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const sonido = new Sonido(); sonido.setMudo(!ajustes.sonido);
-const controles = new Controles(renderer.domElement, { joystick: $('joystick'), palanca: $('palanca'), botonSalto: $('btn-salto') });
+const controles = new Controles(renderer.domElement, { joystick: $('joystick'), palanca: $('palanca'), botonSalto: $('btn-salto'), botonAgachar: $('btn-agachar') });
 controles.sensibilidad = ajustes.sensibilidad;
 const personaje = new Personaje(scene);
-let personajes = [];
+// el fantasma del récord: el mismo aldeano, translúcido
+const fantasma = new Personaje(scene); fantasma.hacerFantasma(); fantasma.visible = false;
+let personajes = [], datosFantasma = null, grabador = null;
 
 // --- Estado ---
 let estado = 'carga';          // carga | menu | jugando | pausa | fin
@@ -97,7 +100,7 @@ function pintarMundos() {
     const b = document.createElement('button');
     b.className = 'tarjeta mundo'; b.style.setProperty('--color', m.color); b.disabled = !ok;
     b.innerHTML = `<span class="icono">${m.icono}</span><span class="nombre">${m.nombre}</span>
-      <span class="detalle">★ ${estrellasMundo(progreso, m)}/${m.fases.length * 3}</span>${ok ? '' : '<span class="candado">🔒</span>'}`;
+      <span class="detalle">★ ${estrellasMundo(progreso, m)}/${m.fases.length * 3}${gemasMundo(progreso, m)[1] ? ` · 💎 ${gemasMundo(progreso, m)[0]}/${gemasMundo(progreso, m)[1]}` : ''}</span>${ok ? '' : '<span class="candado">🔒</span>'}`;
     b.onclick = () => { sonido.clic(); elegirMundo(m); };
     l.appendChild(b);
   }
@@ -112,7 +115,7 @@ function elegirMundo(m) {
     const b = document.createElement('button');
     b.className = 'tarjeta'; b.disabled = !ok;
     b.innerHTML = `<span class="numero-fase">${f.numero}</span><span class="estrellas">${htmlEstrellas(r ? r.estrellas : 0)}</span>
-      <span class="detalle">${r ? '⏱ ' + fmt(r.tiempo) : ok ? 'Nueva' : ''}</span>${ok ? '' : '<span class="candado">🔒</span>'}`;
+      <span class="detalle">${r ? '⏱ ' + fmt(r.tiempo) : ok ? 'Nueva' : ''}${r && r.totalGemas ? ` · 💎 ${(r.gemas || []).length}/${r.totalGemas}` : ''}</span>${ok ? '' : '<span class="candado">🔒</span>'}`;
     b.onclick = () => { sonido.clic(); empezarFase(f); };
     l.appendChild(b);
   }
@@ -151,6 +154,7 @@ async function cargarPersonaje() {
   const p = personajes.find(x => x.id === progreso.personaje) || personajes[0];
   if (!p) return;
   try { await personaje.cargar(loader, p.archivo); } catch (e) { console.error('No se pudo cargar el personaje', e); }
+  fantasma.cargar(loader, p.archivo).catch(() => {});
 }
 
 // Genera el nivel de una fase y lo dibuja
@@ -168,7 +172,7 @@ async function prepararFase(f) {
   if (Q.sinPradera) escena.pradera.grupo.visible = false;
   // marcas del editor que no pintan nada en el juego
   for (const el of esc.elementos) if (el.tipo === 'inicio' || el.tipo === 'camara') { const o = escena.objetos.get(el.id); if (o) o.visible = false; }
-  partida = new Partida(E, esc, { alEvento });
+  partida = nuevaPartida();
   fase.tiempoOro = tiempoOro(esc, fase);
   camCtl = new CamaraTercera(camara, partida.mundo);
   camCtl.colocar(partida.cuerpo);
@@ -183,14 +187,31 @@ async function empezarFase(f) {
   $('pantalla-carga').hidden = true;
   jugar();
 }
+function nuevaPartida() {
+  const p = new Partida(E, esc, { alEvento, habilidades: fase.mundo.habilidades });
+  for (const x of [...p.monedas, ...p.gemas, ...p.potenciadores, ...p.mundo.moviles]) { const o = escena.objetos.get(x.id); if (o) o.visible = true; }
+  // las gemas ya cogidas en otra partida se ven translúcidas… y se pueden volver a coger (cuentan una vez)
+  datosFantasma = leerFantasma(fase.id);
+  grabador = new Grabador();
+  fantasma.visible = false;
+  return p;
+}
 function reiniciarPartida() {
-  partida = new Partida(E, esc, { alEvento });
-  for (const m of partida.monedas) { const o = escena.objetos.get(m.id); if (o) o.visible = true; }
+  partida = nuevaPartida();
   camCtl = new CamaraTercera(camara, partida.mundo); camCtl.colocar(partida.cuerpo);
   personaje.reiniciar();
 }
 function jugar() {
   for (const p of PANTALLAS) $('pantalla-' + p).hidden = true;
+  // la primera vez en un mundo: qué habilidad se estrena
+  const m = fase.mundo;
+  if (!progreso.vistos[m.id]) {
+    estado = 'pausa';
+    $('estreno-icono').textContent = m.icono; $('estreno-titulo').textContent = m.estreno.titulo; $('estreno-texto').textContent = m.estreno.texto;
+    $('pantalla-estreno').hidden = false;
+    $('btn-estreno').onclick = () => { sonido.clic(); progreso.vistos[m.id] = true; guardarProgreso(progreso); $('pantalla-estreno').hidden = true; jugar(); };
+    return;
+  }
   estado = 'jugando';
   $('hud').hidden = false; $('tactil').hidden = !tactil;
   controles.soltarTodo();
@@ -224,7 +245,30 @@ let tAviso = 0;
 function aviso(txt, dur = 1.6) { $('aviso').textContent = txt; $('aviso').classList.add('ver'); tAviso = dur; }
 function alEvento(tipo, d) {
   switch (tipo) {
-    case 'salto': sonido.salto(); break;
+    case 'salto': case 'salto_pared': sonido.salto(); break;
+    case 'salto_largo': sonido.salto(); sonido.desliza(); break;
+    case 'voltereta': case 'doble_salto': sonido.voltereta(); break;
+    case 'pared': sonido.pared(); break;
+    case 'borde': sonido.agarre(); break;
+    case 'trepa': sonido.brazada(); break;
+    case 'rebote': sonido.rebote(); break;
+    case 'chapuzon': sonido.chapuzon(); break;
+    case 'sale_agua': sonido.brazada(); break;
+    case 'desliza': sonido.desliza(); break;
+    case 'planeo': sonido.planeo(); break;
+    case 'tirolina': sonido.tirolina(); break;
+    case 'hoyo': sonido.caida(); break;
+    case 'gema': {
+      sonido.gema(); aviso(`💎 Gema ${partida.gemasCogidas}/${partida.gemas.length}`);
+      const o = escena.objetos.get(d.id); if (o) o.visible = false;
+      break;
+    }
+    case 'potenciador': {
+      sonido.potenciador(); aviso(`✨ ${NOMBRES[d.tipo] || d.tipo}`);
+      const o = escena.objetos.get(d.id); if (o) o.visible = false;
+      break;
+    }
+    case 'potenciador_vuelve': { const o = escena.objetos.get(d.id); if (o) o.visible = true; break; }
     case 'aterriza': { sonido.aterriza(d.vyAterrizaje < -14); personaje.aterriza(d.vyAterrizaje); break; }
     case 'moneda': {
       sonido.moneda();
@@ -239,7 +283,7 @@ function alEvento(tipo, d) {
       $('fundido').classList.add('negro');
       setTimeout(() => { $('fundido').classList.remove('negro'); }, 280);
       camCtl.colocar(partida.cuerpo); personaje.reiniciar();
-      aviso(d.tipo === 'agua' ? '¡Al agua!' : '¡Cuidado!', 1.2);
+      aviso(d.tipo === 'agua' ? '¡Al agua!' : d.tipo === 'hoyo' ? '¡Sin salida!' : '¡Cuidado!', 1.2);
       if (navigator.vibrate) navigator.vibrate(60);
       break;
     }
@@ -250,7 +294,8 @@ function alEvento(tipo, d) {
 function terminar(r) {
   sonido.meta(); personaje.celebrar();
   const n = estrellas(r, fase);
-  const record = apuntarResultado(progreso, fase.id, { estrellas: n, tiempo: r.tiempo, monedas: r.monedas });
+  const record = apuntarResultado(progreso, fase.id, { estrellas: n, tiempo: r.tiempo, monedas: r.monedas, gemas: r.gemas, totalGemas: r.totalGemas });
+  if (record && grabador) { grabador.grabar(partida.cuerpo, r.tiempo + 1); guardarFantasma(fase.id, grabador.datos(r.tiempo, progreso.personaje)); }
   setTimeout(() => {
     estado = 'fin'; $('tactil').hidden = true; $('hud').hidden = true;
     $('fin-titulo').textContent = `¡${fase.mundo.nombre} ${fase.numero} superada!`;
@@ -258,6 +303,7 @@ function terminar(r) {
     $('fin-datos').innerHTML = `<span>⏱ Tiempo</span><span class="v">${fmt(r.tiempo)}</span>
       <span>Estrella de tiempo</span><span class="v">${r.tiempo <= fase.tiempoOro ? '✔' : fmt(fase.tiempoOro)}</span>
       <span>🪙 Monedas</span><span class="v">${r.monedas}/${r.total}</span>
+      ${r.totalGemas ? `<span>💎 Gemas</span><span class="v">${r.gemas.length}/${r.totalGemas}</span>` : ''}
       <span>Caídas</span><span class="v">${r.caidas}</span>${record ? '<span class="record">¡Nuevo récord!</span>' : ''}`;
     $('btn-siguiente').hidden = !FASES[FASES.indexOf(fase) + 1];
     mostrar('fin');
@@ -265,11 +311,26 @@ function terminar(r) {
 }
 let ultimoHud = '';
 function actualizarHud(forzar) {
-  const t = `${partida.cogidas}/${partida.totalMonedas}|${fmt(partida.tiempo)}`;
+  const c = partida.cuerpo, poten = Object.keys(c.poten).map(k => `${NOMBRES[k] || k} ${Math.ceil(c.poten[k])}`).join(' · ');
+  const t = `${partida.cogidas}/${partida.totalMonedas}|${fmt(partida.tiempo)}|${partida.gemasCogidas}|${poten}`;
   if (t === ultimoHud && !forzar) return;
   ultimoHud = t;
   $('txt-monedas').textContent = `${partida.cogidas}/${partida.totalMonedas}`;
   $('hud-tiempo').textContent = fmt(partida.tiempo);
+  $('hud-gemas').hidden = !partida.gemas.length;
+  $('txt-gemas').textContent = `${partida.gemasCogidas}/${partida.gemas.length}`;
+  $('hud-poten').hidden = !poten; $('hud-poten').textContent = poten ? '✨ ' + poten : '';
+}
+
+// Plataformas que se mueven o caen: el dibujo de Mundos- sigue a la física
+function moverDibujos() {
+  for (const p of partida.mundo.moviles) {
+    const o = escena.objetos.get(p.id);
+    if (!o) continue;
+    o.visible = !p.oculta;
+    const tiembla = p.cae && p.estado === 'quieta' && p.tPisada > 0 ? (Math.random() - 0.5) * 0.08 : 0;
+    o.position.set(p.x + tiembla, p.y0 + (p.arriba - p.base.arriba), p.z + tiembla);
+  }
 }
 
 // --- Pasos: un sonido cada zancada, según el suelo ---
@@ -320,8 +381,9 @@ function bucle(ahora) {
     acumulado += dt;
     let pulsado = ent.saltoPulsado;
     while (acumulado >= DT) {
-      partida.paso({ x: dir.x, z: dir.z, salto: ent.salto, saltoPulsado: pulsado }, DT);
+      partida.paso({ x: dir.x, z: dir.z, salto: ent.salto, saltoPulsado: pulsado, agachar: ent.agachar }, DT);
       pulsado = false; acumulado -= DT;
+      if (partida.empezada) grabador.grabar(partida.cuerpo, partida.tiempo);
     }
     sonidoPasos(dt);
     actualizarHud();
@@ -334,6 +396,11 @@ function bucle(ahora) {
     }
     const suelo = sueloBajo(partida.mundo, c.pos.x, c.pos.z, c.pos.y + 0.1).h;
     personaje.actualizar(dt, c, suelo, AJUSTES.V_SALTO);
+    moverDibujos();
+    // fantasma del récord, a la vez que el jugador (desde que empieza a moverse)
+    const ef = datosFantasma && partida.empezada && estado === 'jugando' ? estadoFantasma(datosFantasma, partida.tiempo) : null;
+    fantasma.visible = !!ef && !ef.terminado;
+    if (ef) fantasma.actualizar(dt, ef, ef.pos.y, AJUSTES.V_SALTO);
     escena.setFoco(c.pos.x, c.pos.z, Q.radioSombra || 40);
   }
   if (tAviso > 0) { tAviso -= dt; if (tAviso <= 0) $('aviso').classList.remove('ver'); }
@@ -357,8 +424,8 @@ addEventListener('resize', ajustarTamano);
 (async () => {
   ajustarTamano();
   const ayuda = tactil
-    ? 'Joystick a la izquierda para moverte, botón grande para saltar (mantenlo para llegar más alto) y arrastra a la derecha para girar la cámara.'
-    : 'WASD o flechas para moverte, Espacio para saltar (mantenlo para llegar más alto), arrastra con el ratón o Q/E para girar la cámara, Esc para pausa. También con mando.';
+    ? 'Joystick a la izquierda para moverte, botón grande para saltar (mantenlo para llegar más alto), botón pequeño para agacharte y arrastra a la derecha para girar la cámara.'
+    : 'WASD o flechas para moverte, Espacio para saltar (mantenlo para llegar más alto), Mayús o C para agacharte, arrastra con el ratón o Q/E para girar la cámara, Esc para pausa. También con mando (A saltar, B agacharse).';
   $('ayuda-controles').textContent = ayuda;
   try {
     const v = await (await fetch('MUNDOS_VERSION.json')).json();
@@ -385,7 +452,7 @@ addEventListener('resize', ajustarTamano);
       let pulsado = !!ent.saltoPulsado, t = 0;
       while (t < segundos) {
         const dir = camCtl.direccion({ x: ent.x || 0, y: ent.y || 0 });
-        partida.paso({ x: dir.x, z: dir.z, salto: !!ent.salto, saltoPulsado: pulsado }, DT);
+        partida.paso({ x: dir.x, z: dir.z, salto: !!ent.salto, saltoPulsado: pulsado, agachar: !!ent.agachar }, DT);
         pulsado = false; t += DT;
         if (Math.round(t / DT) % 2 === 0) { camCtl.actualizar(DT * 2, partida.cuerpo, { camara: { x: 0, y: 0 } }); personaje.actualizar(DT * 2, partida.cuerpo, sueloBajo(partida.mundo, partida.cuerpo.pos.x, partida.cuerpo.pos.z, partida.cuerpo.pos.y + 0.1).h, AJUSTES.V_SALTO); }
       }

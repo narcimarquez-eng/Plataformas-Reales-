@@ -16,6 +16,8 @@
   <!-- Marcador -->
   <div id="hud" hidden>
     <div class="hud-caja" id="hud-monedas"><span class="icono-moneda"></span><span id="txt-monedas">0/0</span></div>
+    <div class="hud-caja" id="hud-gemas" hidden>💎 <span id="txt-gemas">0/3</span></div>
+    <div class="hud-caja" id="hud-poten" hidden></div>
     <div class="hud-caja" id="hud-tiempo">0:00.0</div>
     <button class="hud-boton" id="btn-pausa" aria-label="Pausa">⏸</button>
     <div id="aviso"></div>
@@ -25,6 +27,7 @@
   <div id="tactil" hidden>
     <div id="joystick" hidden><div id="palanca"></div></div>
     <button id="btn-salto" aria-label="Saltar">⤒</button>
+    <button id="btn-agachar" aria-label="Agacharse">⤓</button>
     <div id="pista-camara">Arrastra aquí para girar la cámara</div>
   </div>
 
@@ -106,6 +109,15 @@
       <button class="boton grande primario" id="btn-siguiente">Siguiente fase ▶</button>
       <button class="boton" id="btn-repetir">⟲ Repetir</button>
       <button class="boton" id="btn-fin-salir">☰ Fases</button>
+    </div>
+  </section>
+
+  <section class="pantalla velo" id="pantalla-estreno" hidden>
+    <div class="panel centro">
+      <div class="estreno-icono" id="estreno-icono"></div>
+      <h2 id="estreno-titulo"></h2>
+      <p class="estreno-texto" id="estreno-texto"></p>
+      <button class="boton grande primario" id="btn-estreno">¡Vamos!</button>
     </div>
   </section>
 

@@ -74,12 +74,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo)
 .campo select { background: #22344a; color: var(--texto); border: 1px solid var(--borde); border-radius: 8px; padding: 6px; }
 .campo input[type=checkbox] { width: 22px; height: 22px; }
 
+/* --- Presentación de la habilidad nueva de cada mundo --- */
+.estreno-icono { font-size: 3rem; line-height: 1; }
+.estreno-texto { margin: 0 0 6px; line-height: 1.45; color: #dfe7ef; text-align: left; }
+
 /* --- Marcador --- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .hud-caja { position: absolute; top: max(12px, var(--seguro-arr)); background: rgba(10, 18, 28, 0.55); border-radius: 12px;
   padding: 6px 12px; font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
 #hud-monedas { left: max(12px, var(--seguro-izq)); display: flex; align-items: center; gap: 8px; }
 #hud-tiempo { left: 50%; transform: translateX(-50%); }
+#hud-gemas { left: max(12px, var(--seguro-izq)); top: calc(max(12px, var(--seguro-arr)) + 46px); }
+#hud-poten { left: 50%; transform: translateX(-50%); top: calc(max(12px, var(--seguro-arr)) + 46px); font-size: 0.95rem; color: #ffe9a8; }
 .icono-moneda { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6b0, #f1c40f 55%, #b8860b); display: inline-block; }
 .hud-boton { position: absolute; top: max(10px, var(--seguro-arr)); right: max(12px, var(--seguro-der)); pointer-events: auto;
   width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--borde); background: rgba(10, 18, 28, 0.55);
@@ -101,7 +107,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo)
   background: rgba(240, 180, 41, 0.55); color: #fff; font-size: 2.6rem; font-weight: 800; text-shadow: 0 1px 3px #000;
   touch-action: none; }
 #btn-salto.pulsado { background: rgba(240, 180, 41, 0.9); transform: scale(0.94); }
-#pista-camara { position: absolute; right: 150px; bottom: 40px; color: rgba(255, 255, 255, 0.6); font-size: 0.8rem;
+#btn-agachar { position: absolute; pointer-events: auto; right: max(150px, calc(var(--seguro-der) + 138px)); bottom: max(24px, calc(var(--seguro-aba) + 12px));
+  width: 70px; height: 70px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.5);
+  background: rgba(80, 120, 160, 0.5); color: #fff; font-size: 1.8rem; font-weight: 800; text-shadow: 0 1px 3px #000; touch-action: none; }
+#btn-agachar.pulsado { background: rgba(80, 120, 160, 0.9); transform: scale(0.94); }
+#pista-camara { position: absolute; right: 240px; bottom: 40px; color: rgba(255, 255, 255, 0.6); font-size: 0.8rem;
   text-shadow: 0 1px 2px #000; transition: opacity 1s; }
 #pista-camara.oculta { opacity: 0; }
 

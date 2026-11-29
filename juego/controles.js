@@ -1,6 +1,7 @@
 // Controles: teclado, mando y pantalla táctil, unidos en una sola entrada.
 //   mover: { x: derecha, y: adelante } (−1…1, relativo a la cámara)
 //   salto: botón pulsado; saltoPulsado: se acaba de pulsar (se consume con leer())
+//   agachar: botón de agacharse pulsado (salto largo corriendo, voltereta quieto, deslizarse, soltarse de un borde)
 //   camara: { x, y } giro de cámara acumulado (radianes) desde la última lectura
 //   pausa: se acaba de pedir pausa
 export class Controles {
@@ -17,7 +18,7 @@ export class Controles {
   }
 
   _teclado() {
-    const JUEGO = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyQ', 'KeyE', 'KeyK', 'KeyJ'];
+    const JUEGO = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyQ', 'KeyE', 'KeyK', 'KeyJ', 'KeyC', 'ControlLeft'];
     addEventListener('keydown', e => {
       if (e.repeat) { if (JUEGO.includes(e.code)) e.preventDefault(); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') this._pausa = true;
@@ -45,7 +46,7 @@ export class Controles {
 
   // Táctil: joystick donde se apoye el dedo en la mitad izquierda, botón de salto, y arrastrar en la derecha gira la cámara
   _tactil() {
-    const { joystick, palanca, botonSalto } = this.ui;
+    const { joystick, palanca, botonSalto, botonAgachar } = this.ui;
     const R = 60;
     const opts = { passive: false };
     this.lienzo.addEventListener('touchstart', e => {
@@ -83,6 +84,13 @@ export class Controles {
       }
     };
     this.lienzo.addEventListener('touchend', fin); this.lienzo.addEventListener('touchcancel', fin);
+    if (botonAgachar) {
+      botonAgachar.addEventListener('touchstart', e => { e.preventDefault(); this.toque.agachar = true; botonAgachar.classList.add('pulsado'); this.ultimoDispositivo = 'tactil'; }, opts);
+      const suelta = e => { e.preventDefault(); this.toque.agachar = false; botonAgachar.classList.remove('pulsado'); };
+      botonAgachar.addEventListener('touchend', suelta, opts); botonAgachar.addEventListener('touchcancel', suelta, opts);
+      botonAgachar.addEventListener('mousedown', e => { e.stopPropagation(); this.toque.agachar = true; });
+      addEventListener('mouseup', () => { this.toque.agachar = false; });
+    }
     if (botonSalto) {
       botonSalto.addEventListener('touchstart', e => { e.preventDefault(); if (!this.toque.salto) this._pulsado = true; this.toque.salto = true; botonSalto.classList.add('pulsado'); this.ultimoDispositivo = 'tactil'; }, opts);
       const suelta = e => { e.preventDefault(); this.toque.salto = false; botonSalto.classList.remove('pulsado'); };
@@ -93,7 +101,7 @@ export class Controles {
     }
   }
 
-  // Mando (Gamepad API): stick izquierdo mueve, derecho gira la cámara, A/B saltan, Start pausa
+  // Mando (Gamepad API): stick izquierdo mueve, derecho gira la cámara, A/Y saltan, B/X/gatillo agachan, Start pausa
   _mando(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
@@ -102,11 +110,11 @@ export class Controles {
       const mx = zona(p.axes[0] || 0), my = -zona(p.axes[1] || 0);
       const cx = zona(p.axes[2] || 0), cy = zona(p.axes[3] || 0);
       const boton = i => !!(p.buttons[i] && p.buttons[i].pressed);
-      const salto = boton(0) || boton(1);
-      if (mx || my || cx || cy || salto) this.ultimoDispositivo = 'mando';
+      const salto = boton(0) || boton(3), agachar = boton(1) || boton(2) || boton(6) || boton(7);
+      if (mx || my || cx || cy || salto || agachar) this.ultimoDispositivo = 'mando';
       if (boton(9) && !this._startAntes) this._pausa = true;
       this._startAntes = boton(9);
-      return { x: mx, y: my, cx: -cx * 2.6 * dt, cy: cy * 1.6 * dt, salto };
+      return { x: mx, y: my, cx: -cx * 2.6 * dt, cy: cy * 1.6 * dt, salto, agachar };
     }
     return null;
   }
@@ -117,7 +125,7 @@ export class Controles {
     let x = (T.has('KeyD') || T.has('ArrowRight') ? 1 : 0) - (T.has('KeyA') || T.has('ArrowLeft') ? 1 : 0);
     let y = (T.has('KeyW') || T.has('ArrowUp') ? 1 : 0) - (T.has('KeyS') || T.has('ArrowDown') ? 1 : 0);
     if (x && y) { x *= Math.SQRT1_2; y *= Math.SQRT1_2; }
-    if (T.has('ShiftLeft') || T.has('ShiftRight')) { x *= 0.4; y *= 0.4; } // andar despacio
+    let agachar = T.has('ShiftLeft') || T.has('ShiftRight') || T.has('KeyC') || T.has('ControlLeft') || !!this.toque.agachar;
     let salto = T.has('Space') || T.has('KeyK') || T.has('KeyJ') || this.toque.salto;
     if (T.has('KeyQ')) this.camara.x += 2.2 * dt;
     if (T.has('KeyE')) this.camara.x -= 2.2 * dt;
@@ -128,13 +136,13 @@ export class Controles {
       this.camara.x += pad.cx; this.camara.y += pad.cy;
       if (pad.salto && !this._padSaltoAntes) this._pulsado = true;
       this._padSaltoAntes = pad.salto;
-      salto = salto || pad.salto;
+      salto = salto || pad.salto; agachar = agachar || pad.agachar;
     }
-    const r = { mover: { x, y }, salto, saltoPulsado: this._pulsado, camara: { x: this.camara.x, y: this.camara.y }, pausa: this._pausa, usaCamara: !!(this.camara.x || this.camara.y) };
+    const r = { mover: { x, y }, salto, agachar, saltoPulsado: this._pulsado, camara: { x: this.camara.x, y: this.camara.y }, pausa: this._pausa, usaCamara: !!(this.camara.x || this.camara.y) };
     this._pulsado = false; this._pausa = false; this.camara.x = 0; this.camara.y = 0;
     return r;
   }
-  soltarTodo() { this.teclas.clear(); this.toque.mover = null; this.toque.camara = null; this.toque.salto = false; if (this.ui.joystick) this.ui.joystick.hidden = true; }
+  soltarTodo() { this.teclas.clear(); this.toque.mover = null; this.toque.camara = null; this.toque.salto = false; this.toque.agachar = false; if (this.ui.joystick) this.ui.joystick.hidden = true; }
 }
 
 export function esTactil() { return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; }
