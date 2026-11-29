@@ -81,6 +81,24 @@ export function planDeRuta(juego, mundo, opts = {}) {
   // una, van pegados a ella (rel) y el salto espera su momento (sl.momento del ciclo sl.periodo)
   const pega = (pt, pl) => (pl && pl.p.mov ? Object.assign(pt, { rel: { p: pl.p, dx: pt.x - pl.x, dz: pt.z - pl.z } }) : pt);
   const puntosDeSalto = (sl, dirSiNo) => {
+    // tobogán: se baja deslizándose (agachado) por la línea de la canaleta
+    if (sl.tipo === 'tobogan') {
+      const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1;
+      P.push({ x: sl.desde.x, z: sl.desde.z, y: sl.desde.y, tipo: 'eje' });
+      for (let k = 1; k <= 4; k++) P.push({ x: sl.desde.x + dx * k / 5, z: sl.desde.z + dz * k / 5, y: sl.desde.y + (sl.hasta.y - sl.desde.y) * k / 5, tipo: 'eje', agachar: true });
+      P.push({ x: sl.hasta.x + dx / l * 2, z: sl.hasta.z + dz / l * 2, y: sl.hasta.y, tipo: 'caer' });
+      return;
+    }
+    // chimenea: se sube rebotando entre sus dos caras (salto de pared)
+    if (sl.tipo === 'pared' && sl.caras) {
+      const cara = c => ({ x: (c.a.x + c.b.x) / 2, z: (c.a.z + c.b.z) / 2 });
+      const c0 = cara(sl.caras[0]), c1 = cara(sl.caras[1]);
+      const centro = { x: (c0.x + c1.x) / 2, z: (c0.z + c1.z) / 2 };
+      P.push({ x: centro.x, z: centro.z, y: sl.desde.y, tipo: 'chimenea', salto: sl, caras: [c0, c1] });
+      const dx = sl.hasta.x - centro.x, dz = sl.hasta.z - centro.z, l = Math.hypot(dx, dz) || 1;
+      P.push({ x: sl.hasta.x + dx / l * 1.2, z: sl.hasta.z + dz / l * 1.2, y: sl.hasta.y, tipo: 'caer' });
+      return;
+    }
     // a nado: se entra en el agua andando y se sale por la otra orilla
     if (sl.tipo === 'nado') {
       const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1;
@@ -184,19 +202,26 @@ export class Bot {
       if (dist > 0.15 && dist > frenar * 0.9) { ix = dx / dist; iz = dz / dist; }
       else if (v > 0.4) { ix = -c.vel.x / Math.hypot(c.vel.x, c.vel.z); iz = -c.vel.z / Math.hypot(c.vel.x, c.vel.z); }   // frena empujando hacia atrás
       const sube = sl.salto.subida > 0.3 || sl.salto.distancia > 3.2 || sl.salto.impulso;
-      const salto = c.vel.y > 0 && (sube || this.tSalto < 0.12);
+      let salto = c.vel.y > 0 && (sube || this.tSalto < 0.12), pulsa = false;
+      // doble salto: segunda pulsación al llegar arriba
+      if (sl.salto.requiere === 'doble_salto' && c.saltosAire === 0 && c.vel.y < 1.5 && this.tSalto > 0.2) { pulsa = true; salto = true; }
+      if (sl.salto.requiere === 'doble_salto' && c.saltosAire > 0 && c.vel.y > 0) salto = true;
+      // planeo: el botón mantenido todo el vuelo
+      if (sl.salto.requiere === 'planeador' || sl.salto.tipo === 'planeo') { salto = true; if (dist > 1.5) { ix = dx / dist; iz = dz / dist; } }
       if ((c.enSuelo || c.modo === 'nado') && this.tSalto > 0.05) { this.enSalto = null; this.i++; }
-      return { x: ix, z: iz, salto, saltoPulsado: false };
+      return { x: ix, z: iz, salto, saltoPulsado: pulsa };
     }
     let p = P[this.i];
     if (!p) return nada;
     // avanza el objetivo cuando se llega cerca (en la carrerilla de un salto a una plataforma móvil, espera su momento)
-    while (p && p.tipo !== 'salto' && d2(donde(p), c.pos) < (p.tipo === 'caer' ? 0.8 : 1.6)) {
+    // (en el tobogán se baja deprisa: un punto cuenta como pasado si se está cerca o ya por debajo de él)
+    while (p && p.tipo !== 'salto' && p.tipo !== 'chimenea' && (d2(donde(p), c.pos) < (p.tipo === 'caer' ? 0.8 : 1.6) || (p.agachar && (d2(p, c.pos) < 5 || c.pos.y < p.y - 1)))) {
       if (p.espera && !this._momento(p.espera)) { const q = donde(p), dx = q.x - c.pos.x, dz = q.z - c.pos.z, l = Math.hypot(dx, dz); return l > 0.3 ? { x: dx / l * 0.5, z: dz / l * 0.5, salto: false, saltoPulsado: false } : nada; }
       this.i++; p = P[this.i];
     }
     if (!p) return nada;
     const q = donde(p);
+    if (p.tipo === 'chimenea') return this._chimenea(c, p, dt);
     if (p.tipo === 'salto') {
       const sl = p.salto;
       // géiser: ponerse encima y esperar a que salga
@@ -209,7 +234,8 @@ export class Bot {
       const cerca = sl.distancia === 0 ? d2(q, c.pos) < 0.9 : rel > -0.35;
       if (cerca || (!c.enSuelo && c.modo !== 'nado')) {
         this.enSalto = p; this.tSalto = 0;
-        return { x: p.dir.x, z: p.dir.z, salto: true, saltoPulsado: true };
+        // los que piden salto largo, corriendo y agachado
+        return { x: p.dir.x, z: p.dir.z, salto: true, saltoPulsado: true, agachar: sl.requiere === 'salto_largo' };
       }
     }
     const dx = q.x - c.pos.x, dz = q.z - c.pos.z, l = Math.hypot(dx, dz) || 1;
@@ -217,8 +243,30 @@ export class Bot {
     const vel = p.tipo === 'salto' && p.salto.distancia === 0 ? 0.7 : 1;
     // si choca con un desnivel (empuja y no avanza), salta, como haría cualquiera (nadando: brazada)
     this.tBloqueo = (c.enSuelo || c.modo === 'nado') && Math.hypot(c.vel.x, c.vel.z) < (c.modo === 'nado' ? 0.6 : 1) ? (this.tBloqueo || 0) + dt : 0;
-    if (this.tBloqueo > 0.3) { this.tBloqueo = 0; return { x: dx / l, z: dz / l, salto: true, saltoPulsado: true }; }
-    return { x: dx / l * vel, z: dz / l * vel, salto: false, saltoPulsado: false };
+    if (this.tBloqueo > 0.3 && !p.agachar) { this.tBloqueo = 0; return { x: dx / l, z: dz / l, salto: true, saltoPulsado: true }; }
+    return { x: dx / l * vel, z: dz / l * vel, salto: false, saltoPulsado: false, agachar: !!p.agachar };
+  }
+
+  // Chimenea: ir al centro, saltar hacia una cara, y al quedarse pegado saltar hacia la otra, hasta salir por arriba
+  _chimenea(c, p, dt) {
+    const sl = p.salto, ch = this.ch || (this.ch = { lado: 0, t: 0, antes: false });
+    ch.t += dt;
+    if (c.pos.y >= sl.hasta.y - 0.2 && c.enSuelo) { this.ch = null; this.i++; return { x: 0, z: 0, salto: false, saltoPulsado: false }; }
+    const caraObj = p.caras[ch.lado];
+    const dx = caraObj.x - c.pos.x, dz = caraObj.z - c.pos.z, l = Math.hypot(dx, dz) || 1;
+    // arriba del todo: seguir empujando contra la pared hasta agarrarse a su borde y subir (luego, a la salida)
+    if (c.modo === 'colgado') return { x: Math.sin(c.rumbo), z: Math.cos(c.rumbo), salto: false, saltoPulsado: false };   // subir al borde
+    if (c.pos.y > sl.hasta.y - 1.7) { ch.antes = false; return { x: dx / l, z: dz / l, salto: c.vel.y > 0, saltoPulsado: false }; }
+    let pulsa = false;
+    if (c.enSuelo) {
+      // abajo: primero al centro, luego salto hacia la cara (y si se queda en la ladera del pie de una pared, salta)
+      const cx = p.x - c.pos.x, cz = p.z - c.pos.z, cl = Math.hypot(cx, cz);
+      if (c.pos.y < sl.desde.y + 1 && cl > 0.6 && ch.t < 3) return { x: cx / cl, z: cz / cl, salto: false, saltoPulsado: false };
+      pulsa = !ch.antes;
+    }
+    if (c.modo === 'pared' && !ch.antes) { pulsa = true; ch.lado = 1 - ch.lado; }
+    ch.antes = pulsa;
+    return { x: dx / l, z: dz / l, salto: pulsa || c.vel.y > 0, saltoPulsado: pulsa };
   }
 }
 

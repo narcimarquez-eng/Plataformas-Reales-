@@ -53,11 +53,13 @@ test('mundos pequeños al azar: el bot pasa casi todos (dato del generador)', ()
   for (const dificultad of [0, 0.5, 1]) {
     let ok = 0;
     for (let k = 0; k < N; k++) {
-      const esc = E.crear({ plantilla: 'plataformas', semilla: 7001 + k, dificultad, mundo: true });
+      // cada dificultad en un bioma distinto: así salen chimeneas, toboganes y planeo (las habilidades de su mundo)
+      const bioma = dificultad === 0 ? 'templado' : dificultad === 0.5 ? 'desierto' : 'volcanico';
+      const esc = E.crear({ plantilla: 'plataformas', semilla: 7001 + k, dificultad, bioma, mundo: true });
       const r = jugarConBot(new Partida(E, esc, {}), esc.juego);
       if (r.llega && r.caidas === 0) ok++;
     }
-    res.push(`dificultad ${dificultad}: ${ok}/${N}`);
+    res.push(`dificultad ${dificultad} (${dificultad === 0 ? 'prado' : dificultad === 0.5 ? 'desierto' : 'volcán'}): ${ok}/${N}`);
     assert.ok(ok >= N * 0.6, `dificultad ${dificultad}: el bot solo pasa ${ok} de ${N}`);
   }
   console.log('   ' + res.join(' · '));

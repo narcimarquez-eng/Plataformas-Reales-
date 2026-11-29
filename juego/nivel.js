@@ -5,7 +5,7 @@
 //   plataforma (estilo islote/piedra/madera; props.movimiento y props.cae), agua (props.nadable, lava, corriente),
 //   trampolin, geiser, zona_deslizar, viento, tirolina, potenciador, gema, y esc.juego.solidos (tejados de casas).
 // Si una versión de Mundos- no trae alguno, simplemente no aparece.
-import { crearMundo, crearCuerpo, situar, pasoFisica } from './fisica.js';
+import { crearMundo, crearCuerpo, situar, pasoFisica, sueloBajo } from './fisica.js';
 
 const RAD = Math.PI / 180;
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
@@ -72,7 +72,8 @@ export class Partida {
   constructor(E, esc, opts) {
     opts = opts || {};
     this.E = E; this.esc = esc; this.alEvento = opts.alEvento || (() => {});
-    this.habilidades = opts.habilidades || ['salto_largo'];
+    // las del mundo (el juego las pasa); si no, las que dice el nivel (Mundos- las guarda en esc.juego.habilidades)
+    this.habilidades = opts.habilidades || (esc.juego && esc.juego.habilidades) || ['salto_largo'];
     this.mundo = mundoDeEscenario(E, esc);
     const els = esc.elementos, alto = e => E.alturaEn(esc, e.x, e.z) + (e.y || 0);
     const inicio = els.find(e => e.tipo === 'inicio') || { x: 0, z: 0, rotY: 0 };
@@ -101,6 +102,13 @@ export class Partida {
     if (this.empezada) this.tiempo += dt;
     this.mundo.actualizar(dt);
     const c = this.cuerpo, ev = pasoFisica(c, entrada, this.mundo, dt);
+    // una caída larga que va a acabar en el suelo de la ruta (el fondo de una chimenea, el pie de un muro) no es caer
+    // al vacío: se deja caer y sigue (a la física se le dice que ese suelo es su nueva referencia)
+    const iv = ev.indexOf('vacio');
+    if (iv >= 0 && this.hoyos) {
+      const g = sueloBajo(this.mundo, c.pos.x, c.pos.z, c.pos.y).h, m = this.hoyos.ejeMin(c.pos.x, c.pos.z);
+      if (m != null && g >= m - HOYO) { ev.splice(iv, 1); c.ySuelo = g + A_CAIDA; }
+    }
     for (const e of ev) this.alEvento(e, c);
     if (ev.includes('agua') || ev.includes('vacio')) { this.caida(ev.includes('agua') ? 'agua' : 'vacio'); return ev; }
     const p = c.pos;
@@ -156,6 +164,7 @@ export class Partida {
 // estar de pie (o nadando) más de HOYO m por debajo de todo el eje que pasa a menos de 4 m es haberse caído a un sitio
 // del que no se sale saltando. Al pie de la pared o de un escalón no salta, porque el eje de antes está a esa altura.
 const HOYO = 2.8;
+const A_CAIDA = 6;   // = AJUSTES.CAIDA_MAX: con la referencia en el suelo + 6 m, el aviso de vacío no se repite
 function crearDetectorHoyos(ruta) {
   if (!ruta || !ruta.length) return null;
   const CEL = 4, celdas = new Map(), k = (i, j) => i * 100003 + j;
@@ -165,14 +174,18 @@ function crearDetectorHoyos(ruta) {
     if (!celdas.has(c)) celdas.set(c, []);
     celdas.get(c).push(q);
   }
-  return (x, z, y) => {
+  // altura más baja del eje a menos de 4 m (o null si no pasa cerca)
+  const ejeMin = (x, z) => {
     const ci = Math.floor(x / CEL), cj = Math.floor(z / CEL);
     let min = Infinity;
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
       for (const q of celdas.get(k(i, j)) || []) if (Math.hypot(q.x - x, q.z - z) < 4 && q.y < min) min = q.y;
     }
-    return min !== Infinity && y < min - HOYO;
+    return min === Infinity ? null : min;
   };
+  const hoyo = (x, z, y) => { const m = ejeMin(x, z); return m != null && y < m - HOYO; };
+  hoyo.ejeMin = ejeMin;
+  return hoyo;
 }
 
 // Estrellas de una fase (0–3): una por llegar, otra por el tiempo y otra por las monedas

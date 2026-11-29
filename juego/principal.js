@@ -21,10 +21,11 @@ const ajustes = Object.assign({ calidad: 'auto', sonido: true, sensibilidad: 1, 
 
 // --- Calidad: la hierba, las sombras y la resolución son lo que más pesa en un móvil ---
 const CALIDADES = {
-  alta: { escena: 'media', pr: 2, sombras: 2048, radioSombra: 55, pueblos: true },
-  media: { escena: 'media', pr: 1.5, sombras: 2048, radioSombra: 45, pueblos: true },
-  baja: { escena: 'baja', pr: 1.25, sombras: 1024, radioSombra: 28, pueblos: false },
-  minima: { escena: 'baja', pr: 0.9, sombras: 0, radioSombra: 0, pueblos: false, sinPradera: true }
+  // terreno: 'completo' (toda la malla, ~525 000 triángulos) o 'adaptativo' (detalle completo solo cerca: ~3 veces menos)
+  alta: { escena: 'media', pr: 2, sombras: 2048, radioSombra: 55, pueblos: true, terreno: 'completo' },
+  media: { escena: 'media', pr: 1.5, sombras: 2048, radioSombra: 45, pueblos: true, terreno: 'adaptativo' },
+  baja: { escena: 'baja', pr: 1.25, sombras: 1024, radioSombra: 28, pueblos: false, terreno: 'adaptativo' },
+  minima: { escena: 'baja', pr: 0.9, sombras: 0, radioSombra: 0, pueblos: false, sinPradera: true, terreno: 'adaptativo' }
 };
 const params = new URLSearchParams(location.search);
 // ?calidad=minima en la dirección manda sobre los ajustes (pruebas)
@@ -46,7 +47,7 @@ const camara = new THREE.PerspectiveCamera(tactil ? 68 : 60, innerWidth / innerH
 
 const escena = new Escena3D({
   scene, renderer, editor: false, calidad: Q.escena, etiquetas: false, mostrarAreas: false,
-  pueblosReales: Q.pueblos, arbolesRealistas: true, texturasSuelo: true,
+  pueblosReales: Q.pueblos, arbolesRealistas: true, texturasSuelo: true, detalleTerreno: Q.terreno,
   // el reloj de la partida: así los géiseres y las plataformas móviles que dibuja Mundos- van a la par que la física
   tiempo: () => (partida ? partida.mundo.t : 0),
   alAviso: t => console.warn(t)

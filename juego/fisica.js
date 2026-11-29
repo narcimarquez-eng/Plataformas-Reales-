@@ -481,16 +481,21 @@ function pasoNormal(c, e, mundo, dt, ev) {
 // Borde al que agarrarse delante: lo alto de la pared entre PELDANO y AGARRE_ALTO por encima de los pies, con suelo
 // llano detrás. Devuelve { h, x, z } (dónde se queda de pie al subir) o null.
 function buscarBorde(mundo, x, z, y, ux, uz) {
+  // las paredes del terreno bajan en rampa (un punto de la malla, 1,25 m): el borde es donde, delante, el suelo se
+  // vuelve llano a la altura de las manos
+  let h = null, bx = 0, bz = 0;
+  for (let d = A.RADIO + 0.2; d <= A.RADIO + 1.5 && h == null; d += 0.2) {
+    const h1 = mundo.altura(x + ux * d, z + uz * d), h2 = mundo.altura(x + ux * (d + 0.4), z + uz * (d + 0.4));
+    if (h1 > y + A.AGARRE_ALTO + 0.15) break;                     // la pared sigue por encima de las manos
+    if (h1 > y + A.PELDANO && Math.abs(h2 - h1) < 0.35) { h = Math.max(h1, h2); bx = x + ux * (d + 0.35); bz = z + uz * (d + 0.35); }
+  }
   const d = A.RADIO + 0.25;
-  const h1 = mundo.altura(x + ux * d, z + uz * d), h2 = mundo.altura(x + ux * (d + 0.5), z + uz * (d + 0.5));
-  let h = null;
-  if (h1 > y + A.PELDANO && h1 <= y + A.AGARRE_ALTO + 0.15 && Math.abs(h2 - h1) < 0.35) h = Math.max(h1, h2);
   for (const p of mundo.cerca(x, z)) {
     const a = arribaEn(p, x + ux * (d + 0.35), z + uz * (d + 0.35));
     if (a > y + A.PELDANO && a <= y + A.AGARRE_ALTO + 0.15 && mundo.dentro(p, x + ux * d, z + uz * d, 0)
-      && mundo.dentro(p, x + ux * (d + 0.4), z + uz * (d + 0.4), 0)) h = h == null ? a : Math.max(h, a);
+      && mundo.dentro(p, x + ux * (d + 0.4), z + uz * (d + 0.4), 0) && (h == null || a > h)) { h = a; bx = x + ux * (d + 0.35); bz = z + uz * (d + 0.35); }
   }
-  return h == null ? null : { h, x: x + ux * (d + 0.35), z: z + uz * (d + 0.35) };
+  return h == null ? null : { h, x: bx, z: bz };
 }
 
 function pasoColgado(c, e, mundo, dt, ev) {

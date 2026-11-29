@@ -20,6 +20,15 @@ await p.waitForFunction(() => {
 for (const tipo of tipos) {
   const ok = await p.evaluate((tipo) => {
     const J = window.__juego, esc = J.esc();
+    // «tramo:chimenea»: unos metros antes del tramo, mirando por la ruta
+    if (tipo.startsWith('tramo:')) {
+      const t = esc.juego.tramos.find(t => t.tipo === tipo.slice(6)); if (!t) return false;
+      const R = esc.juego.ruta, i = Math.max(0, Math.floor(t.s0) - 7);
+      let q = R[i]; for (let k = i; k >= 0 && q.y == null; k--) q = R[k];
+      const a = R[Math.min(R.length - 1, Math.floor(t.s0) + 4)];
+      J.congelar(false); J.situar(q.x, q.z, Math.atan2(a.x - q.x, a.z - q.z)); J.simular({}, 0.6);
+      return true;
+    }
     const el = esc.elementos.find(e => tipo === 'movil' ? e.tipo === 'plataforma' && e.props.movimiento : e.tipo === tipo);
     if (!el) return false;
     // un punto de la ruta a unos 6 m del elemento, mirándolo
@@ -35,8 +44,9 @@ for (const tipo of tipos) {
   await p.waitForTimeout(3500);
   await p.evaluate(() => window.__juego.congelar(true));
   await p.waitForTimeout(1500);
-  await p.screenshot({ path: `${carpeta}/elemento-${fase}-${tipo}.png`, timeout: 180000 });
-  console.log('📷', `${carpeta}/elemento-${fase}-${tipo}.png`);
+  const nombre = `${carpeta}/elemento-${fase}-${tipo.replace(':', '-')}.png`;
+  await p.screenshot({ path: nombre, timeout: 180000 });
+  console.log('📷', nombre);
 }
 if (errores.length) console.log('❌ errores:', errores.slice(0, 5).join(' | '));
 await nav.close(); s.close();
