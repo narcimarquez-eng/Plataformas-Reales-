@@ -22,10 +22,10 @@ for (const tipo of tipos) {
     const J = window.__juego, esc = J.esc();
     const el = esc.elementos.find(e => tipo === 'movil' ? e.tipo === 'plataforma' && e.props.movimiento : e.tipo === tipo);
     if (!el) return false;
-    // un punto de la ruta a 7–12 m del elemento, mirándolo
+    // un punto de la ruta a unos 6 m del elemento, mirándolo
     const ruta = esc.juego.ruta.filter(q => q.y != null);
     let mejor = ruta[0], md = 1e9;
-    for (const q of ruta) { const d = Math.abs(Math.hypot(q.x - el.x, q.z - el.z) - 9); if (d < md) { md = d; mejor = q; } }
+    for (const q of ruta) { const d = Math.abs(Math.hypot(q.x - el.x, q.z - el.z) - 6); if (d < md) { md = d; mejor = q; } }
     J.congelar(false);
     J.situar(mejor.x, mejor.z, Math.atan2(el.x - mejor.x, el.z - mejor.z));
     J.simular({}, 0.6);
