@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Escena3D } from '../js/escena-3d.js';
-import { AJUSTES, sueloBajo } from './fisica.js';
+import { AJUSTES, sueloBajo, situar } from './fisica.js';
 import { Partida, estrellas } from './nivel.js';
 import { Controles, esTactil } from './controles.js';
 import { CamaraTercera } from './camara.js';
@@ -47,6 +47,8 @@ const camara = new THREE.PerspectiveCamera(tactil ? 68 : 60, innerWidth / innerH
 const escena = new Escena3D({
   scene, renderer, editor: false, calidad: Q.escena, etiquetas: false, mostrarAreas: false,
   pueblosReales: Q.pueblos, arbolesRealistas: true, texturasSuelo: true,
+  // el reloj de la partida: así los géiseres y las plataformas móviles que dibuja Mundos- van a la par que la física
+  tiempo: () => (partida ? partida.mundo.t : 0),
   alAviso: t => console.warn(t)
 });
 // sombras: solo cerca del personaje, con un mapa pequeño (nítidas y baratas)
@@ -322,11 +324,11 @@ function actualizarHud(forzar) {
   $('hud-poten').hidden = !poten; $('hud-poten').textContent = poten ? '✨ ' + poten : '';
 }
 
-// Plataformas que se mueven o caen: el dibujo de Mundos- sigue a la física
+// Plataformas que caen: el dibujo sigue a la física (las que se mueven las anima Mundos- con el reloj de la partida)
 function moverDibujos() {
   for (const p of partida.mundo.moviles) {
     const o = escena.objetos.get(p.id);
-    if (!o) continue;
+    if (!o || !p.cae) continue;
     o.visible = !p.oculta;
     const tiembla = p.cae && p.estado === 'quieta' && p.tPisada > 0 ? (Math.random() - 0.5) * 0.08 : 0;
     o.position.set(p.x + tiembla, p.y0 + (p.arriba - p.base.arriba), p.z + tiembla);
@@ -448,6 +450,8 @@ addEventListener('resize', ajustarTamano);
   window.__juego = {
     partida: () => partida, estado: () => estado, fase: () => fase, esc: () => esc, renderer, escena, camara, controles,
     congelar(v) { congelado = !!v; },
+    // lleva al personaje a un punto (para las capturas de los elementos)
+    situar(x, z, rumbo) { situar(partida.cuerpo, partida.mundo, x, z, rumbo); camCtl.colocar(partida.cuerpo); },
     simular(ent, segundos) {
       let pulsado = !!ent.saltoPulsado, t = 0;
       while (t < segundos) {

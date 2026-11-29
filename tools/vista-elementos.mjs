@@ -1,0 +1,42 @@
+// Capturas de los elementos del nivel desde la cámara del juego: el personaje se coloca a unos metros de cada uno,
+// mirándolo. node tools/vista-elementos.mjs [fase] [carpeta] [tipos separados por comas]
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import { servir } from './servir.mjs';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const fase = process.argv[2] || 'volcan-1', carpeta = process.argv[3] || 'capturas-tmp';
+const tipos = (process.argv[4] || 'trampolin,geiser,tirolina,movil,potenciador,gema,casa').split(',');
+fs.mkdirSync(carpeta, { recursive: true });
+const s = await servir(0);
+const nav = await chromium.launch();
+const p = await nav.newPage({ viewport: { width: 1280, height: 720 } });
+const errores = []; p.on('pageerror', e => errores.push(e.message));
+await p.goto(`http://127.0.0.1:${s.address().port}/?fase=${fase}&calidad=media`);
+await p.waitForFunction(() => {
+  const e = document.getElementById('pantalla-estreno'); if (e && !e.hidden) document.getElementById('btn-estreno').click();
+  return window.__juego && window.__juego.estado() === 'jugando';
+}, null, { timeout: 180000, polling: 500 });
+for (const tipo of tipos) {
+  const ok = await p.evaluate((tipo) => {
+    const J = window.__juego, esc = J.esc();
+    const el = esc.elementos.find(e => tipo === 'movil' ? e.tipo === 'plataforma' && e.props.movimiento : e.tipo === tipo);
+    if (!el) return false;
+    // un punto de la ruta a 7–12 m del elemento, mirándolo
+    const ruta = esc.juego.ruta.filter(q => q.y != null);
+    let mejor = ruta[0], md = 1e9;
+    for (const q of ruta) { const d = Math.abs(Math.hypot(q.x - el.x, q.z - el.z) - 9); if (d < md) { md = d; mejor = q; } }
+    J.congelar(false);
+    J.situar(mejor.x, mejor.z, Math.atan2(el.x - mejor.x, el.z - mejor.z));
+    J.simular({}, 0.6);
+    return true;
+  }, tipo);
+  if (!ok) { console.log('  (sin', tipo + ')'); continue; }
+  await p.waitForTimeout(3500);
+  await p.evaluate(() => window.__juego.congelar(true));
+  await p.waitForTimeout(1500);
+  await p.screenshot({ path: `${carpeta}/elemento-${fase}-${tipo}.png`, timeout: 180000 });
+  console.log('📷', `${carpeta}/elemento-${fase}-${tipo}.png`);
+}
+if (errores.length) console.log('❌ errores:', errores.slice(0, 5).join(' | '));
+await nav.close(); s.close();

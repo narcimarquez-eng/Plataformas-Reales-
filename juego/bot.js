@@ -3,19 +3,27 @@
 // Sirve para comprobar que lo que el generador da por jugable se pasa de verdad (test/bot.test.js).
 // No hace trampas: solo decide la entrada (dirección y botón de salto), como un mando.
 
+import { posicionMovil } from './fisica.js';
+
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-// Plataforma en la que está un punto de un salto (por su caja, como mide Mundos-, y a su altura)
-function plataformaDe(mundo, p) {
+// Dónde está ahora un punto del plan: fijo, o pegado a una plataforma que se mueve (rel)
+const donde = q => q.rel ? { x: q.rel.p.x + q.rel.dx, z: q.rel.p.z + q.rel.dz, y: q.y } : q;
+
+// Plataforma en la que está un punto de un salto (por su caja, como mide Mundos-, y a su altura). Las que se mueven,
+// en el instante t del ciclo (el «momento» del salto). Devuelve { p, x, z } (centro en ese instante) o null.
+function plataformaDe(mundo, pt, t) {
   if (!mundo) return null;
   let mejor = null, md = Infinity;
-  for (const q of mundo.cerca(p.x, p.z)) {
-    if (Math.abs(q.arriba - p.y) > 0.35) continue;
-    const forma = q.forma; q.forma = 'caja';
-    const dentro = mundo.dentro(q, p.x, p.z, 0.3);
-    q.forma = forma;
-    const d = Math.hypot(q.x - p.x, q.z - p.z);
-    if (dentro && d < md) { md = d; mejor = q; }
+  for (const q of mundo.plataformas) {
+    let cx = q.x, cz = q.z, arriba = q.arriba;
+    if (q.mov) { const m = posicionMovil(q, t || 0); cx = m.x; cz = m.z; arriba = q.base.arriba + m.y; }
+    else if (q.base) { cx = q.base.x; cz = q.base.z; arriba = q.base.arriba; }
+    if (Math.abs(arriba - pt.y) > 0.35 || Math.hypot(cx - pt.x, cz - pt.z) > Math.hypot(q.ancho, q.fondo) / 2 + 0.5) continue;
+    const dx = pt.x - cx, dz = pt.z - cz, lx = dx * q.c - dz * q.s, lz = dx * q.s + dz * q.c;
+    const dentro = Math.abs(lx) <= q.ancho / 2 + 0.3 && Math.abs(lz) <= q.fondo / 2 + 0.3;
+    const d = Math.hypot(dx, dz);
+    if (dentro && d < md) { md = d; mejor = { p: q, x: cx, z: cz }; }
   }
   return mejor;
 }
@@ -57,8 +65,10 @@ export function planDeRuta(juego, mundo, opts = {}) {
     // (solo al salir del camino y al volver a él: dentro de una cadena, pilares y piedras están de lado a propósito)
     const ant = saltos[k - 1], sig = saltos[k + 1];
     const primero = !ant || d2(ant.hasta, sl.desde) > 8, ultimo = !sig || d2(sig.desde, sl.hasta) > 8;
-    if (primero && !plataformaDe(mundo, sl.desde)) { const q = ejeCerca(sl.desde, sAnt, -1); if (q) sl = Object.assign({}, sl, { desde: q, corregido: true }); }
-    if (ultimo && !plataformaDe(mundo, sl.hasta)) { const q = ejeCerca(sl.hasta, sAnt, 1); if (q) sl = Object.assign({}, sl, { hasta: q, corregido: true }); }
+    // (los saltos de los elementos nuevos —móviles, trampolines, géiseres, tirolinas, nado— vienen bien medidos)
+    const clasico = !['moviles', 'trampolin', 'geiser', 'tirolina', 'nado', 'tejados', 'gema'].includes(sl.tipo);
+    if (clasico && primero && !plataformaDe(mundo, sl.desde)) { const q = ejeCerca(sl.desde, sAnt, -1); if (q) sl = Object.assign({}, sl, { desde: q, corregido: true }); }
+    if (clasico && ultimo && !plataformaDe(mundo, sl.hasta)) { const q = ejeCerca(sl.hasta, sAnt, 1); if (q) sl = Object.assign({}, sl, { hasta: q, corregido: true }); }
     const s0 = sDe(sl.desde, sAnt);
     let s1 = Math.max(s0, sDe(sl.hasta, s0));
     // al acabar una cadena (la última piedra a la orilla), se vuelve al eje pasado el final del tramo
@@ -67,9 +77,19 @@ export function planDeRuta(juego, mundo, opts = {}) {
     sAnt = s0;
   }
   const P = [];
-  // los tres puntos de un salto: carrerilla, despegue y caída
+  // los tres puntos de un salto: carrerilla, despegue y caída. Si salen de una plataforma que se mueve o llegan a
+  // una, van pegados a ella (rel) y el salto espera su momento (sl.momento del ciclo sl.periodo)
+  const pega = (pt, pl) => (pl && pl.p.mov ? Object.assign(pt, { rel: { p: pl.p, dx: pt.x - pl.x, dz: pt.z - pl.z } }) : pt);
   const puntosDeSalto = (sl, dirSiNo) => {
-    const pDesde = plataformaDe(mundo, sl.desde), pHasta = plataformaDe(mundo, sl.hasta);
+    // a nado: se entra en el agua andando y se sale por la otra orilla
+    if (sl.tipo === 'nado') {
+      const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1;
+      P.push({ x: sl.desde.x, z: sl.desde.z, y: sl.desde.y, tipo: 'eje' });
+      P.push({ x: sl.hasta.x + dx / l * 1.4, z: sl.hasta.z + dz / l * 1.4, y: sl.hasta.y, tipo: 'caer' });
+      return;
+    }
+    const t = sl.momento || 0;
+    const pDesde = plataformaDe(mundo, sl.desde, t), pHasta = plataformaDe(mundo, sl.hasta, t);
     const inicio = pDesde ? { x: pDesde.x, z: pDesde.z } : sl.desde;
     let caer = pHasta ? { x: pHasta.x, z: pHasta.z } : null;
     const dir = { x: (caer || sl.hasta).x - inicio.x, z: (caer || sl.hasta).z - inicio.z };
@@ -78,14 +98,16 @@ export function planDeRuta(juego, mundo, opts = {}) {
     dir.x /= l; dir.z /= l;
     // al terreno: siguiendo el salto, 1,4 m dentro de la orilla
     if (!caer) caer = { x: sl.hasta.x + dir.x * 1.4, z: sl.hasta.z + dir.z * 1.4 };
-    // despegue: en el borde de la plataforma (o el que da Mundos- si sale del terreno)
+    // despegue: en el borde de la plataforma (o el que da Mundos- si sale del terreno); a la tirolina, junto al poste
     let desde = { x: sl.desde.x, z: sl.desde.z };
-    if (pDesde) { const r = Math.min(pDesde.ancho, pDesde.fondo) / 2 - 0.3; desde = { x: pDesde.x + dir.x * r, z: pDesde.z + dir.z * r }; }
+    if (sl.tipo === 'tirolina') desde = { x: sl.desde.x - dir.x * 0.7, z: sl.desde.z - dir.z * 0.7 };
+    else if (pDesde) { const r = Math.min(pDesde.p.ancho, pDesde.p.fondo) / 2 - 0.3; desde = { x: pDesde.x + dir.x * r, z: pDesde.z + dir.z * r }; }
     const atras = sl.distancia > 0.5 && sl.tipo !== 'muro' ? 3 : 1.5;
     const carrera = pDesde ? { x: pDesde.x - dir.x * 0.6, z: pDesde.z - dir.z * 0.6 } : { x: desde.x - dir.x * atras, z: desde.z - dir.z * atras };
-    P.push({ x: carrera.x, z: carrera.z, y: sl.desde.y, tipo: 'carrera' });
-    P.push({ x: desde.x, z: desde.z, y: sl.desde.y, tipo: 'salto', salto: sl, dir, caer, plataforma: pHasta });
-    P.push({ x: caer.x, z: caer.z, y: sl.hasta.y, tipo: 'caer' });
+    const plat = pHasta ? pHasta.p : null;
+    P.push(pega({ x: carrera.x, z: carrera.z, y: sl.desde.y, tipo: 'carrera', espera: sl.periodo ? sl : null }, pDesde));
+    P.push(pega({ x: desde.x, z: desde.z, y: sl.desde.y, tipo: 'salto', salto: sl, dir, caer: pega({ x: caer.x, z: caer.z }, pHasta), plataforma: plat }, pDesde));
+    P.push(pega({ x: caer.x, z: caer.z, y: sl.hasta.y, tipo: 'caer' }, pHasta));
   };
   // desvío a una gema (esc.juego.gemas): del eje al ramal de islotes, la gema y vuelta por el mismo camino
   const gemas = opts.gemas ? (juego.gemas || []).slice() : [];
@@ -102,7 +124,8 @@ export function planDeRuta(juego, mundo, opts = {}) {
   const ejeHasta = (sFin) => {
     for (; s < sFin; s += 2) {
       const q = ruta[s]; if (q && q.y != null) P.push({ x: q.x, z: q.z, y: q.y, tipo: 'eje' });
-      for (let k = gemas.length - 1; k >= 0; k--) if (gemas[k].desde.s >= s && gemas[k].desde.s < s + 2) { desvio(gemas[k]); gemas.splice(k, 1); }
+      // (también si su salida quedó justo detrás, en lo que se salta tras un salto: se vuelve unos metros)
+      for (let k = gemas.length - 1; k >= 0; k--) if (gemas[k].desde.s < s + 2) { desvio(gemas[k]); gemas.splice(k, 1); }
     }
   };
   for (let i = 0; i < marcas.length; i++) {
@@ -119,54 +142,81 @@ export function planDeRuta(juego, mundo, opts = {}) {
 export class Bot {
   constructor(juego, mundo, opts) {
     this.plan = planDeRuta(juego, mundo, opts);
+    this.mundo = mundo;
     this.i = 0; this.enSalto = null; this.tSalto = 0;
+  }
+  // Lanzado por un trampolín o un géiser: el salto que toca es el siguiente con «impulso»
+  _rebote() {
+    for (let k = this.i; k < Math.min(this.plan.length, this.i + 6); k++) {
+      const q = this.plan[k];
+      if (q.tipo === 'salto' && q.salto.impulso) { if (this.enSalto !== q) { this.enSalto = q; this.i = k; this.tSalto = 0; } return true; }
+    }
+    return false;
+  }
+  // ¿Es buen momento para salir hacia un salto a una plataforma que se mueve? (llegar cuando está más cerca)
+  _momento(sl) {
+    const adelanto = 0.95, d = ((this.mundo.t + adelanto - sl.momento) % sl.periodo + sl.periodo) % sl.periodo;
+    return d < 0.22 || d > sl.periodo - 0.22;
   }
   // Vuelve al punto del plan más cercano (después de reaparecer en un punto de control)
   recolocar(pos) {
     let mejor = 0, md = Infinity;
-    for (let i = 0; i < this.plan.length; i++) { const d = d2(this.plan[i], pos) + Math.abs(this.plan[i].y - pos.y) * 2; if (d < md) { md = d; mejor = i; } }
+    for (let i = 0; i < this.plan.length; i++) { const d = d2(donde(this.plan[i]), pos) + Math.abs(this.plan[i].y - pos.y) * 2; if (d < md) { md = d; mejor = i; } }
     // si el más cercano es parte de un salto, empieza por su carrera
     while (mejor > 0 && this.plan[mejor].tipo !== 'eje' && this.plan[mejor].tipo !== 'carrera') mejor--;
     this.i = mejor; this.enSalto = null;
   }
   // Entrada para este paso: { x, z, salto, saltoPulsado }
   decidir(c, dt) {
-    const P = this.plan;
+    const P = this.plan, nada = { x: 0, z: 0, salto: false, saltoPulsado: false };
+    if (c.modo === 'tirolina') return nada;                       // colgado del cable: dejarse llevar
+    if (c.modo === 'aire' && c.salto === 'rebote') this._rebote();   // lanzado por un trampolín o un géiser
     if (this.enSalto) {
-      // en el aire: hacia el punto de caída, frenando al llegar encima
+      // en el aire: hacia el punto de caída (que va con la plataforma, si se mueve), frenando al llegar encima
       this.tSalto += dt;
-      const sl = this.enSalto, obj = sl.caer;
-      const dx = obj.x - c.pos.x, dz = obj.z - c.pos.z, dist = Math.hypot(dx, dz);
-      const v = Math.hypot(c.vel.x, c.vel.z);
+      const sl = this.enSalto, obj = donde(sl.caer);
+      const pl = sl.caer.rel && sl.caer.rel.p, adel = pl ? 0.25 / dt : 0;
+      const dx = obj.x + (pl ? pl.dx * adel : 0) - c.pos.x, dz = obj.z + (pl ? pl.dz * adel : 0) - c.pos.z, dist = Math.hypot(dx, dz);
+      const v = Math.hypot(c.vel.x - (pl ? pl.dx / dt : 0), c.vel.z - (pl ? pl.dz / dt : 0));
       // distancia que hace falta para frenar empujando hacia atrás (22 m/s²)
       const frenar = v * v / (2 * 22);
       let ix = 0, iz = 0;
       if (dist > 0.15 && dist > frenar * 0.9) { ix = dx / dist; iz = dz / dist; }
-      else if (v > 0.4) { ix = -c.vel.x / v; iz = -c.vel.z / v; }   // frena empujando hacia atrás (soltar apenas frena)
-      const sube = sl.salto.subida > 0.3 || sl.salto.distancia > 3.2;
+      else if (v > 0.4) { ix = -c.vel.x / Math.hypot(c.vel.x, c.vel.z); iz = -c.vel.z / Math.hypot(c.vel.x, c.vel.z); }   // frena empujando hacia atrás
+      const sube = sl.salto.subida > 0.3 || sl.salto.distancia > 3.2 || sl.salto.impulso;
       const salto = c.vel.y > 0 && (sube || this.tSalto < 0.12);
-      if (c.enSuelo && this.tSalto > 0.05) { this.enSalto = null; this.i++; }
+      if ((c.enSuelo || c.modo === 'nado') && this.tSalto > 0.05) { this.enSalto = null; this.i++; }
       return { x: ix, z: iz, salto, saltoPulsado: false };
     }
     let p = P[this.i];
-    if (!p) return { x: 0, z: 0, salto: false, saltoPulsado: false };
-    // avanza el objetivo cuando se llega cerca
-    while (p && p.tipo !== 'salto' && d2(p, c.pos) < (p.tipo === 'caer' ? 0.8 : 1.6)) { this.i++; p = P[this.i]; }
-    if (!p) return { x: 0, z: 0, salto: false, saltoPulsado: false };
+    if (!p) return nada;
+    // avanza el objetivo cuando se llega cerca (en la carrerilla de un salto a una plataforma móvil, espera su momento)
+    while (p && p.tipo !== 'salto' && d2(donde(p), c.pos) < (p.tipo === 'caer' ? 0.8 : 1.6)) {
+      if (p.espera && !this._momento(p.espera)) { const q = donde(p), dx = q.x - c.pos.x, dz = q.z - c.pos.z, l = Math.hypot(dx, dz); return l > 0.3 ? { x: dx / l * 0.5, z: dz / l * 0.5, salto: false, saltoPulsado: false } : nada; }
+      this.i++; p = P[this.i];
+    }
+    if (!p) return nada;
+    const q = donde(p);
     if (p.tipo === 'salto') {
+      const sl = p.salto;
+      // géiser: ponerse encima y esperar a que salga
+      if (sl.tipo === 'geiser' && !sl.distancia) {
+        const dx = q.x - c.pos.x, dz = q.z - c.pos.z, l = Math.hypot(dx, dz);
+        return l > 0.35 ? { x: dx / l * 0.6, z: dz / l * 0.6, salto: false, saltoPulsado: false } : nada;
+      }
       // ¿ha llegado al borde (o lo ha pasado)? salta
-      const rel = (c.pos.x - p.x) * p.dir.x + (c.pos.z - p.z) * p.dir.z;
-      const cerca = p.salto.distancia === 0 ? d2(p, c.pos) < 0.9 : rel > -0.35;
-      if (cerca || !c.enSuelo) {
+      const rel = (c.pos.x - q.x) * p.dir.x + (c.pos.z - q.z) * p.dir.z;
+      const cerca = sl.distancia === 0 ? d2(q, c.pos) < 0.9 : rel > -0.35;
+      if (cerca || (!c.enSuelo && c.modo !== 'nado')) {
         this.enSalto = p; this.tSalto = 0;
         return { x: p.dir.x, z: p.dir.z, salto: true, saltoPulsado: true };
       }
     }
-    const dx = p.x - c.pos.x, dz = p.z - c.pos.z, l = Math.hypot(dx, dz) || 1;
+    const dx = q.x - c.pos.x, dz = q.z - c.pos.z, l = Math.hypot(dx, dz) || 1;
     // en los peldaños (distancia 0) llega despacio para no chocar de frente sin haber saltado
     const vel = p.tipo === 'salto' && p.salto.distancia === 0 ? 0.7 : 1;
-    // si choca con un desnivel (empuja y no avanza), salta, como haría cualquiera
-    this.tBloqueo = c.enSuelo && Math.hypot(c.vel.x, c.vel.z) < 1 ? (this.tBloqueo || 0) + dt : 0;
+    // si choca con un desnivel (empuja y no avanza), salta, como haría cualquiera (nadando: brazada)
+    this.tBloqueo = (c.enSuelo || c.modo === 'nado') && Math.hypot(c.vel.x, c.vel.z) < (c.modo === 'nado' ? 0.6 : 1) ? (this.tBloqueo || 0) + dt : 0;
     if (this.tBloqueo > 0.3) { this.tBloqueo = 0; return { x: dx / l, z: dz / l, salto: true, saltoPulsado: true }; }
     return { x: dx / l * vel, z: dz / l * vel, salto: false, saltoPulsado: false };
   }
