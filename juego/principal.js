@@ -252,7 +252,7 @@ function alEvento(tipo, d) {
     case 'salto_largo': sonido.salto(); sonido.desliza(); break;
     case 'voltereta': case 'doble_salto': sonido.voltereta(); break;
     case 'pared': sonido.pared(); break;
-    case 'borde': sonido.agarre(); break;
+    case 'borde': case 'escalera': sonido.agarre(); break;
     case 'trepa': sonido.brazada(); break;
     case 'rebote': sonido.rebote(); break;
     case 'chapuzon': sonido.chapuzon(); break;

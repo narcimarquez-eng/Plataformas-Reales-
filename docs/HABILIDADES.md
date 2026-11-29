@@ -40,6 +40,9 @@ La primera vez que se entra en un mundo, el juego explica su habilidad nueva.
 | Trampolín / géiser | caer encima / ponerse encima cuando sale | lanzan a su `impulso` (el trampolín, un 15 % más con el botón pulsado) |
 | Tirolina | saltar al cable | baja acelerando hasta 16 m/s; saltar para soltarse, o suelta sola al final |
 | Viento | entrar en la zona | empuja con su fuerza (más planeando, menos de pie) |
+| Escalera de mano | empujar hacia ella (de pie o en el aire) | sube a 3 m/s empujando hacia ella y baja empujando hacia atrás; arriba pasa a lo alto de la pared; saltar o agacharse para soltarse |
+| Rampa y escalera de piedra | andar | suelo inclinado (las escaleras de piedra chocan como una rampa: se suben sin saltar) |
+| Andamio | saltar | tablones que se atraviesan desde abajo y se pisan al caer encima |
 
 ## Potenciadores (temporales, se pierden al caer)
 `velocidad` (×1,35), `doble_salto`, `planeador` (aunque el mundo no los tenga) e `iman` (coge las monedas a 7 m).

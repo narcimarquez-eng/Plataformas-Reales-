@@ -66,7 +66,7 @@ export function planDeRuta(juego, mundo, opts = {}) {
     const ant = saltos[k - 1], sig = saltos[k + 1];
     const primero = !ant || d2(ant.hasta, sl.desde) > 8, ultimo = !sig || d2(sig.desde, sl.hasta) > 8;
     // (los saltos de los elementos nuevos —móviles, trampolines, géiseres, tirolinas, nado— vienen bien medidos)
-    const clasico = !['moviles', 'trampolin', 'geiser', 'tirolina', 'nado', 'tejados', 'gema'].includes(sl.tipo);
+    const clasico = !['moviles', 'trampolin', 'geiser', 'tirolina', 'nado', 'tejados', 'gema', 'acceso', 'andamio'].includes(sl.tipo);
     if (clasico && primero && !plataformaDe(mundo, sl.desde)) { const q = ejeCerca(sl.desde, sAnt, -1); if (q) sl = Object.assign({}, sl, { desde: q, corregido: true }); }
     if (clasico && ultimo && !plataformaDe(mundo, sl.hasta)) { const q = ejeCerca(sl.hasta, sAnt, 1); if (q) sl = Object.assign({}, sl, { hasta: q, corregido: true }); }
     const s0 = sDe(sl.desde, sAnt);
@@ -97,6 +97,14 @@ export function planDeRuta(juego, mundo, opts = {}) {
       P.push({ x: centro.x, z: centro.z, y: sl.desde.y, tipo: 'chimenea', salto: sl, caras: [c0, c1] });
       const dx = sl.hasta.x - centro.x, dz = sl.hasta.z - centro.z, l = Math.hypot(dx, dz) || 1;
       P.push({ x: sl.hasta.x + dx / l * 1.2, z: sl.hasta.z + dz / l * 1.2, y: sl.hasta.y, tipo: 'caer' });
+      return;
+    }
+    // acceso a la primera casa del pueblo: por rampa o escalera de piedra se sube andando; por escalera de mano,
+    // andando hacia la fachada (se agarra y trepa sola mientras se empuja hacia ella)
+    if (sl.tipo === 'acceso' && sl.medio !== 'andamio') {
+      const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1;
+      P.push({ x: sl.desde.x, z: sl.desde.z, y: sl.desde.y, tipo: 'eje' });
+      P.push({ x: sl.hasta.x + dx / l * 0.8, z: sl.hasta.z + dz / l * 0.8, y: sl.hasta.y, tipo: 'caer' });
       return;
     }
     // a nado: se entra en el agua andando y se sale por la otra orilla
@@ -188,6 +196,7 @@ export class Bot {
   decidir(c, dt) {
     const P = this.plan, nada = { x: 0, z: 0, salto: false, saltoPulsado: false };
     if (c.modo === 'tirolina') return nada;                       // colgado del cable: dejarse llevar
+    if (c.modo === 'escalera') { const q = donde(P[this.i] || P[P.length - 1]), dx = q.x - c.pos.x, dz = q.z - c.pos.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l, salto: false, saltoPulsado: false }; }   // trepando: hacia arriba
     if (c.modo === 'aire' && c.salto === 'rebote') this._rebote();   // lanzado por un trampolín o un géiser
     if (this.enSalto) {
       // en el aire: hacia el punto de caída (que va con la plataforma, si se mueve), frenando al llegar encima

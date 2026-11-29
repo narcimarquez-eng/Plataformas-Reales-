@@ -100,6 +100,11 @@ export class Personaje {
     let rapido = 10;
     if (this.victoria && A.victory) obj.victory = 1;
     else if (c.modo === 'nado' && A.swim) { obj.swim = 1; A.swim.timeScale = 0.5 + s / 3.5; }
+    else if (c.modo === 'escalera') {
+      // trepando: la pose del aire con los brazos arriba, alternando brazos y piernas al ritmo de la subida
+      obj.jump = 1; ponTiempo('jump', 0.45); pose.brazosArriba = 0.8; rapido = 16;
+      this.tTrepa = (this.tTrepa || 0) + Math.abs(c.vel.y) * dt * 2.2;
+    }
     else if (c.modo === 'tirolina' || c.modo === 'colgado') {
       // colgado de las manos: la pose del aire (brazos arriba), más estirada
       obj.jump = 1; ponTiempo('jump', 0.5); pose.brazosArriba = 1; rapido = 16;
@@ -157,6 +162,11 @@ export class Personaje {
       if (P.brazosArriba > 0.01) { H.Shoulder_L.rotation.x -= 1.2 * P.brazosArriba; H.Shoulder_R.rotation.x -= 1.2 * P.brazosArriba; }
       if (P.abrirBrazos > 0.01) { H.Shoulder_L.rotation.z += 1.1 * P.abrirBrazos; H.Shoulder_R.rotation.z -= 1.1 * P.abrirBrazos; }
       if (H.Torso && Math.abs(P.inclinar) > 0.01) H.Torso.rotation.x += P.inclinar;
+    }
+    if (c.modo === 'escalera' && H.Shoulder_L) {
+      const w = Math.sin(this.tTrepa || 0) * 0.45;
+      H.Shoulder_L.rotation.x += w; H.Shoulder_R.rotation.x -= w;
+      if (H.Hip_L) { H.Hip_L.rotation.x -= w * 0.8; H.Hip_R.rotation.x += w * 0.8; }
     }
     // inclinarse un poco hacia delante al correr
     if (H.Torso && c.enSuelo && c.modo === 'suelo') H.Torso.rotation.x += Math.min(0.12, s / 70);

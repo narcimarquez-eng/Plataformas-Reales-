@@ -3,7 +3,8 @@
 //
 // Lee los elementos de la plantilla de plataformas de Mundos- (docs/FORMATO-ESCENARIO.md de Mundos-):
 //   plataforma (estilo islote/piedra/madera; props.movimiento y props.cae), agua (props.nadable, lava, corriente),
-//   trampolin, geiser, zona_deslizar, viento, tirolina, potenciador, gema, y esc.juego.solidos (tejados de casas).
+//   trampolin, geiser, zona_deslizar, viento, tirolina, potenciador, gema, rampa, escalera_mano, y esc.juego.solidos
+//   (casas, escaleras de piedra, tablones de andamio).
 // Si una versión de Mundos- no trae alguno, simplemente no aparece.
 import { crearMundo, crearCuerpo, situar, pasoFisica, sueloBajo } from './fisica.js';
 
@@ -37,10 +38,17 @@ export function mundoDeEscenario(E, esc) {
     const p = e.props, r = num(p.radio, num(p.ancho, 2) / 2), alto = num(p.alto, 0.6);
     plataformas.push({ id: e.id, x: e.x, z: e.z, rot: 0, ancho: r * 2, fondo: r * 2, arriba: base(e) + alto, abajo: base(e), forma: 'elipse', impulso: num(p.impulso, 6), estilo: 'trampolin', y0: base(e) });
   }
-  // sólidos sueltos (tejados de las casas del pueblo)
+  // sólidos sueltos: casas del pueblo (azotea o dos aguas), escaleras de piedra y rampas (forma 'rampa': sube a lo
+  // largo del fondo), tablones de andamio (atravesable)
   for (const s of (esc.juego && esc.juego.solidos) || []) {
     plataformas.push({ id: s.id, x: s.x, z: s.z, rot: (s.rotY || 0) * RAD, ancho: s.ancho, fondo: s.fondo, arriba: s.arriba, abajo: s.abajo,
-      forma: 'caja', alero: s.forma === 'dos_aguas' ? num(s.alero, s.arriba) : undefined, estilo: 'tejado' });
+      forma: 'caja', alero: s.forma === 'dos_aguas' ? num(s.alero, s.arriba) : undefined, rampa: s.forma === 'rampa',
+      atravesable: !!s.atravesable, estilo: s.atravesable ? 'madera' : 'tejado' });
+  }
+  // rampas sueltas (elemento «rampa» de Mundos-: ancho × largo, sube hacia +z local hasta «alto»)
+  for (const e of de('rampa')) {
+    const p = e.props;
+    plataformas.push({ id: e.id, x: e.x, z: e.z, rot: (e.rotY || 0) * RAD, ancho: num(p.ancho, 2), fondo: num(p.largo, 4), abajo: base(e), arriba: base(e) + num(p.alto, 1), forma: 'caja', rampa: true, estilo: 'rampa' });
   }
   const rect = e => ({ x: e.x, z: e.z, rot: (e.rotY || 0) * RAD, ancho: num(e.props.ancho, 4), largo: num(e.props.largo, num(e.props.fondo, 4)), radio: e.props.radio });
   return crearMundo({
@@ -62,7 +70,9 @@ export function mundoDeEscenario(E, esc) {
       return Object.assign(rect(e), { base: base(e), alto: num(e.props.alto, 20), dir: [d[0] / l, d[1] / l, d[2] / l], fuerza: num(e.props.fuerza, 20) });
     }),
     geiseres: de('geiser').map(e => ({ id: e.id, x: e.x, z: e.z, radio: num(e.props.radio, 1.2), base: base(e), alto: num(e.props.impulso, 8), periodo: num(e.props.periodo, 0), activo: e.props.activo, fase: num(e.props.fase, 0) })),
-    tirolinas: de('tirolina').filter(e => e.props.hasta).map(e => ({ id: e.id, a: { x: e.x, y: base(e) + num(e.props.alto, 4), z: e.z }, b: e.props.hasta }))
+    tirolinas: de('tirolina').filter(e => e.props.hasta).map(e => ({ id: e.id, a: { x: e.x, y: base(e) + num(e.props.alto, 4), z: e.z }, b: e.props.hasta })),
+    // escaleras de mano: apoyadas en una pared, se suben desde el lado al que miran (rotY)
+    escaleras: de('escalera_mano').map(e => ({ id: e.id, x: e.x, z: e.z, rot: (e.rotY || 0) * RAD, ancho: num(e.props.ancho, 0.8), base: base(e), alto: num(e.props.alto, 4) }))
   });
 }
 

@@ -11,6 +11,7 @@
 //   colgado   agarrado a un borde; arriba o salto para subir, agacharse para soltarse
 //   nado      nadando en agua nadable
 //   tirolina  colgado del cable
+//   escalera  subiendo o bajando por una escalera de mano
 // Saltos: normal (altura variable, coyote, salto guardado), largo (corriendo + agacharse), voltereta (quieto +
 // agacharse), doble (en el aire), de pared, de agua (brazada para salir) y rebote (trampolines).
 // Habilidades (c.habilidades, más los potenciadores temporales c.poten): salto_largo, salto_pared, deslizar,
@@ -64,7 +65,9 @@ export const AJUSTES = {
   // potenciador de velocidad
   VELOCIDAD_EXTRA: 1.35,
   // tirolina
-  TIROLINA_MANO: 2.0, TIROLINA_ALCANCE: 0.9, TIROLINA_VEL_MAX: 16
+  TIROLINA_MANO: 2.0, TIROLINA_ALCANCE: 0.9, TIROLINA_VEL_MAX: 16,
+  // escalera de mano
+  ESCALERA_VEL: 3
 };
 const A = AJUSTES;
 const vSalto = h => Math.sqrt(2 * A.GRAVEDAD * h);
@@ -82,6 +85,7 @@ A.V_SALTO = vSalto(A.ALTURA_SALTO);
 // Viento: { x, z, rot, ancho, largo (o radio), base, alto, dir: [dx, dy, dz], fuerza (m/s²) }
 // Géiser: { x, z, radio, base, alto (m que lanza), periodo, activo (s encendido por periodo), fase }
 // Tirolina: { a: {x, y, z}, b: {x, y, z} } (el cable, de a a b, bajando)
+// Escalera de mano: { x, z, rot, ancho, base, alto } apoyada en una pared; se sube desde el lado al que mira (rot: 0 = +z)
 export function crearMundo(datos) {
   const plataformas = datos.plataformas || [], aguas = datos.aguas || [];
   const CEL = 16, celdas = new Map(), moviles = [];
@@ -104,6 +108,7 @@ export function crearMundo(datos) {
   aguas.forEach(rect);
   const zonas = (datos.zonas || []).map(rect), vientos = (datos.vientos || []).map(rect);
   const geiseres = datos.geiseres || [], tirolinas = datos.tirolinas || [];
+  const escaleras = (datos.escaleras || []).map(o => Object.assign(o, { nx: Math.sin(o.rot || 0), nz: Math.cos(o.rot || 0) }));
   const dentroRect = (o, x, z) => {
     const dx = x - o.x, dz = z - o.z;
     if (o.radio) return dx * dx + dz * dz <= o.radio * o.radio;
@@ -112,7 +117,7 @@ export function crearMundo(datos) {
   };
   const cercaFijas = (x, z) => celdas.get(clave(Math.floor(x / CEL), Math.floor(z / CEL)));
   const mundo = {
-    altura: datos.altura, plataformas, aguas, zonas, vientos, geiseres, tirolinas, moviles,
+    altura: datos.altura, plataformas, aguas, zonas, vientos, geiseres, tirolinas, escaleras, moviles,
     limite: datos.limite || Infinity, t: 0,
     cerca(x, z) {
       const f = cercaFijas(x, z);
@@ -195,8 +200,10 @@ function moverPlataforma(p, t, dt) {
 // Altura de la cara de arriba de una plataforma en (x, z): plana, o un tejado a dos aguas (del alero a la cumbrera,
 // que va a lo largo del ancho, en el centro del fondo)
 export function arribaEn(p, x, z) {
-  if (p.alero == null) return p.arriba;
+  if (p.alero == null && !p.rampa) return p.arriba;
   const lz = (x - p.x) * p.s + (z - p.z) * p.c;
+  // rampa: sube a lo largo del fondo (z local), de «abajo» en −fondo/2 a «arriba» en +fondo/2
+  if (p.rampa) return p.abajo + (p.arriba - p.abajo) * Math.min(1, Math.max(0, (lz + p.fondo / 2) / p.fondo));
   return p.alero + (p.arriba - p.alero) * Math.max(0, 1 - Math.abs(lz) / (p.fondo / 2));
 }
 
@@ -283,6 +290,7 @@ export function pasoFisica(c, e, mundo, dt) {
   if (pl && pl.cae) pl.pisada = true;
 
   if (c.modo === 'tirolina') pasoTirolina(c, e, mundo, dt, ev);
+  else if (c.modo === 'escalera') pasoEscalera(c, e, mundo, dt, ev);
   else if (c.modo === 'colgado') pasoColgado(c, e, mundo, dt, ev);
   else if (c.modo === 'nado') pasoNado(c, e, mundo, dt, ev);
   else pasoNormal(c, e, mundo, dt, ev);
@@ -476,6 +484,49 @@ function pasoNormal(c, e, mundo, dt, ev) {
   }
   // tirolina: si las manos pasan cerca del cable
   if (c.modo === 'aire' && c.tSinTirolina <= 0 && mundo.tirolinas.length) agarrarTirolina(c, mundo, ev);
+  // escalera de mano: empujando hacia ella, de pie o en el aire
+  if ((c.modo === 'suelo' || c.modo === 'aire') && c.tSinTirolina <= 0 && mundo.escaleras.length) agarrarEscalera(c, e, mundo, ev);
+}
+
+// --- Escalera de mano ---
+function agarrarEscalera(c, e, mundo, ev) {
+  const ix = e.x || 0, iz = e.z || 0;
+  if (Math.hypot(ix, iz) < 0.3) return;
+  for (const l of mundo.escaleras) {
+    const dx = c.pos.x - l.x, dz = c.pos.z - l.z;
+    const fuera = dx * l.nx + dz * l.nz, lado = dx * l.nz - dz * l.nx;     // distancia a la pared y a lo ancho
+    if (fuera < 0 || fuera > 0.8 || Math.abs(lado) > l.ancho / 2 + 0.15) continue;
+    if (c.pos.y < l.base - 0.3 || c.pos.y > l.base + l.alto - 0.6) continue;
+    if (ix * -l.nx + iz * -l.nz < 0.5) continue;                           // empujando hacia la escalera
+    c.modo = 'escalera'; c.escalera = l; c.vel.x = c.vel.y = c.vel.z = 0;
+    c.pos.x = l.x + l.nx * 0.42 + l.nz * lado; c.pos.z = l.z + l.nz * 0.42 - l.nx * lado;
+    c.rumbo = Math.atan2(-l.nx, -l.nz); c.salto = null; c.planeando = false;
+    ev.push('escalera');
+    return;
+  }
+}
+function pasoEscalera(c, e, mundo, dt, ev) {
+  const l = c.escalera, ix = e.x || 0, iz = e.z || 0;
+  // hacia la escalera = subir, hacia atrás = bajar
+  const sube = ix * -l.nx + iz * -l.nz;
+  c.vel.x = c.vel.z = 0;
+  c.vel.y = Math.abs(sube) > 0.2 ? Math.sign(sube) * A.ESCALERA_VEL * Math.min(1, Math.abs(sube) * 1.3) : 0;
+  c.pos.y += c.vel.y * dt;
+  const arriba = l.base + l.alto;
+  if (e.saltoPulsado) {   // saltar: hacia atrás, separándose de la pared
+    c.modo = 'aire'; c.escalera = null; c.vel.x = l.nx * 4; c.vel.z = l.nz * 4; c.vel.y = A.V_SALTO * 0.75;
+    c.salto = 'normal'; c.saltando = true; c.cortado = false; c.tSinTirolina = 0.3; c.tBuffer = 0; c.rumbo = Math.atan2(l.nx, l.nz);
+    ev.push('salto'); return;
+  }
+  if (e.agachar) { c.modo = 'aire'; c.escalera = null; c.tSinTirolina = 0.4; return; }
+  if (c.pos.y >= arriba - 0.15) {
+    // arriba: pasar por encima, al otro lado de la pared
+    const x = l.x - l.nx * 0.7, z = l.z - l.nz * 0.7, s = sueloBajo(mundo, x, z, arriba + A.PELDANO);
+    c.pos.x = x; c.pos.z = z; c.pos.y = s.h; c.modo = 'suelo'; c.escalera = null; c.plataforma = s.plataforma; c.vel.y = 0;
+    ev.push('aterriza'); return;
+  }
+  const s = sueloBajo(mundo, c.pos.x, c.pos.z, c.pos.y + 0.05);
+  if (c.pos.y <= s.h && c.vel.y <= 0) { c.pos.y = s.h; c.modo = 'suelo'; c.escalera = null; c.tSinTirolina = 0.4; }
 }
 
 // Borde al que agarrarse delante: lo alto de la pared entre PELDANO y AGARRE_ALTO por encima de los pies, con suelo
@@ -589,7 +640,7 @@ export function situar(c, mundo, x, z, rumbo) {
   c.pos.x = x; c.pos.z = z; c.pos.y = s.h;
   c.vel.x = c.vel.y = c.vel.z = 0;
   c.modo = 'suelo'; c.enSuelo = true; c.ySuelo = s.h; c.tBuffer = 0; c.saltando = false; c.tAire = 0;
-  c.salto = null; c.planeando = false; c.puedePlanear = false; c.pared = null; c.borde = null; c.tirolina = null;
+  c.salto = null; c.planeando = false; c.puedePlanear = false; c.pared = null; c.borde = null; c.tirolina = null; c.escalera = null;
   c.plataforma = s.plataforma;
   if (rumbo != null) c.rumbo = rumbo;
 }

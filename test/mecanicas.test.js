@@ -201,3 +201,36 @@ test('tejado a dos aguas: se pisa a la altura del faldón y la cumbrera es lo m�
   simular(mundo, c, () => ({ fin: c => c.modo === 'suelo' }), 2);
   assert.ok(Math.abs(c.pos.y - 4) < 0.05, `de pie en el faldón (y=${c.pos.y.toFixed(2)})`);
 });
+
+test('subir a una casa: rampa, escalera de peldaños, escalera de mano y andamio', () => {
+  // casa de 5 m de alto (azotea plana) entre x = 4 y x = 10
+  const casa = { id: 'casa', x: 7, z: 0, rot: 0, ancho: 6, fondo: 6, abajo: 0, arriba: 5, forma: 'caja' };
+  const enLaAzotea = c => c.modo === 'suelo' && c.plataforma === casa && Math.abs(c.pos.y - 5) < 0.05;
+  // 1. rampa pegada a la casa: sube a lo largo de su z local (girada para subir hacia +x)
+  const rampa = { id: 'r', x: 0, z: 0, rot: Math.PI / 2, ancho: 2, fondo: 8, abajo: 0, arriba: 5, forma: 'caja', rampa: true };
+  let m = crearMundo({ altura: () => 0, plataformas: [casa, rampa] });
+  let c = cuerpo(m, -8, 0, []);
+  simular(m, c, () => ({ x: 1, fin: enLaAzotea }), 6);
+  assert.ok(enLaAzotea(c), `por la rampa (y=${c.pos.y.toFixed(2)}, ${c.modo})`);
+  // 2. escalera de piedra: peldaños de 0,3 m de alto y 0,35 de huella
+  const peldanos = [];
+  for (let k = 0; k < 16; k++) peldanos.push({ id: 'p' + k, x: 4 - 0.35 * 16 + 0.35 * (k + 0.5), z: 0, rot: 0, ancho: 0.35, fondo: 1.2, abajo: 0, arriba: 0.3125 * (k + 1), forma: 'caja' });
+  m = crearMundo({ altura: () => 0, plataformas: [casa, ...peldanos] });
+  c = cuerpo(m, -6, 0, []);
+  simular(m, c, () => ({ x: 1, fin: enLaAzotea }), 6);
+  assert.ok(enLaAzotea(c), `por los peldaños (y=${c.pos.y.toFixed(2)}, ${c.modo})`);
+  // 3. escalera de mano apoyada en la fachada (mira hacia −x)
+  const escalera = { x: 4, z: 0, rot: -Math.PI / 2, ancho: 0.8, base: 0, alto: 5 };
+  m = crearMundo({ altura: () => 0, plataformas: [casa], escaleras: [escalera] });
+  c = cuerpo(m, 1, 0, []);
+  const ev = simular(m, c, () => ({ x: 1, fin: enLaAzotea }), 6);
+  assert.ok(ev.some(e => e.ev === 'escalera'), 'se agarra a la escalera');
+  assert.ok(enLaAzotea(c), `por la escalera de mano (y=${c.pos.y.toFixed(2)}, ${c.modo})`);
+  // 4. andamio: tablones atravesables a 1,7 m, 3,4 m y en lo alto, delante de la fachada
+  const tablon = (y, i) => ({ id: 't' + i, x: 2.8, z: 0, rot: 0, ancho: 2.2, fondo: 1.5, abajo: y - 0.2, arriba: y, forma: 'caja', atravesable: true });
+  m = crearMundo({ altura: () => 0, plataformas: [casa, tablon(1.7, 1), tablon(3.4, 2), tablon(5, 3)] });
+  c = cuerpo(m, 2.8, 0, []);
+  let saltos = 0;
+  simular(m, c, (c, t) => { const s = (c.modo === 'suelo' && (t % 0.8) < 0.3) || c.vel.y > 0; if (s) saltos++; return { salto: s, x: c.pos.y > 4.9 ? 1 : 0, fin: enLaAzotea }; }, 8);
+  assert.ok(enLaAzotea(c), `por el andamio (y=${c.pos.y.toFixed(2)}, ${c.modo})`);
+});
