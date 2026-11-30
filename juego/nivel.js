@@ -6,7 +6,8 @@
 //   trampolin, geiser, zona_deslizar, viento, tirolina, potenciador, gema, rampa, escalera_mano, y esc.juego.solidos
 //   (casas, escaleras de piedra, tablones de andamio).
 // Si una versión de Mundos- no trae alguno, simplemente no aparece.
-import { crearMundo, crearCuerpo, situar, pasoFisica, sueloBajo } from './fisica.js';
+import { crearMundo, crearCuerpo, situar, pasoFisica, sueloBajo, empujar, rebotar } from './fisica.js';
+import { crearPeligros, contacto, cercanos } from './peligros.js';
 
 const RAD = Math.PI / 180;
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
@@ -104,6 +105,7 @@ export class Partida {
     this.empezada = false;
     this.hoyos = crearDetectorHoyos(esc.juego && esc.juego.ruta);
     this.ayuda = !!opts.ayuda; this.seguros = []; this.tSeguro = 0;
+    this.peligros = crearPeligros(E, esc); this.golpes = 0; this.pisotones = 0;
   }
   get totalMonedas() { return this.monedas.length; }
 
@@ -154,6 +156,7 @@ export class Partida {
         this.alEvento('control', k);
       }
     }
+    if (this.peligros.length && this._peligros(c, dt)) return ev;
     if (this.ayuda) this._apuntarSeguro(c, dt);
     if (this.meta && Math.hypot(this.meta.x - p.x, this.meta.z - p.z) < this.meta.radio && Math.abs(p.y - this.meta.y) < 4) {
       this.terminada = true;
@@ -163,6 +166,26 @@ export class Partida {
     return ev;
   }
 
+  // Peligros: empujón, rebote (y el enemigo se va) o vuelta al último punto de control. true si ha habido caída.
+  _peligros(c, dt) {
+    if (c.tGolpe > 0) c.tGolpe -= dt;
+    for (const pz of cercanos(this.peligros, c.pos.x, c.pos.z, 1)) {
+      const r = contacto(pz, pz.estado(this.mundo.t), c.pos, c.vel.y);
+      if (!r) continue;
+      if (r.tipo === 'pisoton') { pz.vivo = false; this.pisotones++; rebotar(c); this.alEvento('pisoton', { id: pz.id, clase: pz.clase, x: c.pos.x, y: c.pos.y, z: c.pos.z }); continue; }
+      if (r.tipo === 'golpe') {
+        if (c.tGolpe > 0) continue;
+        this.golpes++; empujar(c, r.dx, r.dz);
+        this.alEvento('golpe', { id: pz.id, clase: pz.clase, x: c.pos.x, y: c.pos.y, z: c.pos.z });
+        continue;
+      }
+      // pinchos o fuego
+      this.golpes++; this.alEvento('quema', { id: pz.id, clase: pz.clase });
+      this.caida(pz.clase === 'llamarada' ? 'fuego' : 'pinchos');
+      return true;
+    }
+    return false;
+  }
   // Modo ayuda: cada 0,25 s, dónde se pisa suelo firme (no plataformas que se mueven o caen, ni más de 1 m por
   // debajo del camino, que puede ser la cuesta de un hoyo). Se guardan los últimos 5 s.
   _apuntarSeguro(c, dt) {
@@ -186,7 +209,7 @@ export class Partida {
       this.seguros = [q];
     }
     situar(this.cuerpo, this.mundo, r.x, r.z, r.rumbo);
-    this.cuerpo.poten = {};
+    this.cuerpo.poten = {}; this.cuerpo.tGolpe = 1;
     this.alEvento('reaparece', { tipo, punto: r });
   }
 }

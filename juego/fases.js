@@ -14,23 +14,23 @@ import { SEMILLAS } from './semillas.js';
 export const MUNDOS = [
   { id: 'prado', tono: { sol: '#ffb36b', cielo: '#ffd9b0', suelo: '#6a5a3a', niebla: '#e8bf92' }, luz: [16.95, 17.5], nombre: 'Prado', icono: '🌿', bioma: 'templado', color: '#5cb85c',
     habilidades: ['salto_largo', 'doble_salto'], nivel: ['salto_largo'],
-    estreno: { titulo: 'Saltos de todo tipo', texto: 'En el aire, vuelve a pulsar saltar para un doble salto. Corriendo, agáchate y salta para un salto largo; quieto, para una voltereta muy alta. Choca contra un borde en el aire y agárrate; empuja hacia él para subir. Y si caes al agua, nada.' },
+    estreno: { titulo: 'Saltos de todo tipo', texto: 'En el aire, vuelve a pulsar saltar para un doble salto. Corriendo, agáchate y salta para un salto largo; quieto, para una voltereta muy alta. Choca contra un borde en el aire y agárrate; empuja hacia él para subir. Y si caes al agua, nada. Más adelante habrá bichos que van y vienen: sáltalos, o cae encima de ellos para quitarlos de en medio.' },
     fases: [101, 102, 103, 104, 105] },
   { id: 'otono', tono: { sol: '#ffa65a', cielo: '#ffd0a0', suelo: '#6e4a2c', niebla: '#e2b183' }, luz: [16.9, 17.45], nombre: 'Otoño', icono: '🍂', bioma: 'otono', color: '#d9822b',
     habilidades: ['salto_largo', 'doble_salto', 'salto_pared'], nivel: ['salto_largo', 'salto_pared'],
-    estreno: { titulo: 'Nueva habilidad: salto de pared', texto: 'Salta contra una pared de roca: te quedas pegado un momento. Vuelve a saltar y rebotas hacia el otro lado. Así se suben las chimeneas.' },
+    estreno: { titulo: 'Nueva habilidad: salto de pared', texto: 'Salta contra una pared de roca: te quedas pegado un momento. Vuelve a saltar y rebotas hacia el otro lado. Así se suben las chimeneas. Por algunas cuestas bajan rodando castañas y troncos: sáltalos.' },
     fases: [201, 202, 203, 204, 205] },
   { id: 'desierto', tono: { sol: '#ffbe78', cielo: '#ffe0b8', suelo: '#8a6a44', niebla: '#f0cfa2' }, luz: [6.55, 7.05], nombre: 'Desierto', icono: '🏜️', bioma: 'desierto', color: '#e0b25a',
     habilidades: ['salto_largo', 'doble_salto', 'salto_pared', 'deslizar'], nivel: ['salto_largo', 'salto_pared', 'deslizar'],
-    estreno: { titulo: 'Nueva habilidad: deslizarse', texto: 'Por las laderas de arena se baja deslizándose: dirige con el mando y salta al final. Corriendo, agáchate para deslizarte por el suelo. Las corrientes de aire caliente te levantan.' },
+    estreno: { titulo: 'Nueva habilidad: deslizarse', texto: 'Por las laderas de arena se baja deslizándose: dirige con el mando y salta al final. Corriendo, agáchate para deslizarte por el suelo. Las corrientes de aire caliente te levantan. Cuidado con los pinchos: sáltalos o espera a que se escondan.' },
     fases: [301, 302, 303, 304, 305] },
   { id: 'nieve', tono: { sol: '#ffc58e', cielo: '#ffe3cc', suelo: '#8a8da0', niebla: '#f1d6c2' }, luz: [6.6, 7.1], nombre: 'Nieve', icono: '❄️', bioma: 'nevado', color: '#9fc6e8',
     habilidades: ['salto_largo', 'doble_salto', 'salto_pared', 'deslizar', 'impulso'], nivel: ['salto_largo', 'salto_pared', 'deslizar', 'doble_salto'],
-    estreno: { titulo: 'Nueva habilidad: impulso en el aire', texto: 'En el aire, pulsa agacharse para lanzarte hacia delante (una vez por salto): con el doble salto llegas mucho más lejos. Ojo con el hielo: resbala, frena con tiempo.' },
+    estreno: { titulo: 'Nueva habilidad: impulso en el aire', texto: 'En el aire, pulsa agacharse para lanzarte hacia delante (una vez por salto): con el doble salto llegas mucho más lejos. Ojo con el hielo: resbala, frena con tiempo. Sobre algunos puentes se balancean troncos: espera tu momento y pasa corriendo.' },
     fases: [401, 402, 403, 404, 405] },
   { id: 'volcan', tono: { sol: '#ff8a4a', cielo: '#ffb48a', suelo: '#4a2a22', niebla: '#c9785a' }, luz: [17.1, 17.6], nombre: 'Volcán', icono: '🌋', bioma: 'volcanico', color: '#d9534f',
     habilidades: ['salto_largo', 'doble_salto', 'salto_pared', 'deslizar', 'impulso', 'planeador'], nivel: ['salto_largo', 'salto_pared', 'deslizar', 'doble_salto', 'planeador'],
-    estreno: { titulo: 'Nueva habilidad: planeador', texto: 'Cayendo, mantén pulsado saltar para planear y llegar muy lejos. Los géiseres te lanzan hacia arriba: planea desde lo alto. La lava no se nada.' },
+    estreno: { titulo: 'Nueva habilidad: planeador', texto: 'Cayendo, mantén pulsado saltar para planear y llegar muy lejos. Los géiseres te lanzan hacia arriba: planea desde lo alto. La lava no se nada. Las llamaradas salen y se apagan: pasa cuando no quemen.' },
     fases: [501, 502, 503, 504, 505] }
 ];
 

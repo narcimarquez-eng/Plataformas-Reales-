@@ -288,7 +288,7 @@ async function empezarFase(f) {
 function nuevaPartida() {
   const p = new Partida(E, esc, { alEvento, habilidades: fase.mundo.habilidades, ayuda: ajustes.ayuda });
   demo = null; caidasTramo = 0; guiaFantasma.visible = false; $('btn-ver').hidden = true;
-  for (const x of [...p.monedas, ...p.gemas, ...p.potenciadores, ...p.mundo.moviles]) { const o = escena.objetos.get(x.id); if (o) o.visible = true; }
+  for (const x of [...p.monedas, ...p.gemas, ...p.potenciadores, ...p.mundo.moviles, ...p.peligros]) { const o = escena.objetos.get(x.id); if (o) o.visible = true; }
   // las gemas ya cogidas en otra partida se ven translúcidas… y se pueden volver a coger (cuentan una vez)
   datosFantasma = leerFantasma(fase.id);
   grabador = new Grabador();
@@ -329,7 +329,8 @@ $('btn-continuar').onclick = () => { sonido.clic(); jugar(); };
 function verComoSePasa() {
   const c = partida.cuerpo;
   const d = demostracion(E, esc, fase.mundo.habilidades,
-    { x: c.pos.x, y: c.pos.y, z: c.pos.z, rumbo: c.rumbo, t: partida.mundo.t, orden: partida.reaparicion.orden || 0, enSuelo: c.enSuelo }, partida.reaparicion);
+    { x: c.pos.x, y: c.pos.y, z: c.pos.z, rumbo: c.rumbo, t: partida.mundo.t, orden: partida.reaparicion.orden || 0, enSuelo: c.enSuelo,
+      fuera: partida.peligros.filter(q => !q.vivo).map(q => q.id) }, partida.reaparicion);
   $('btn-ver').hidden = true;
   if (!d) { aviso('Este tramo no sé enseñártelo 😅', 2); return; }
   // si empieza en el punto de control, el jugador va allí
@@ -384,6 +385,13 @@ function alEvento(tipo, d) {
     case 'planeo': sonido.planeo(); break;
     case 'tirolina': sonido.tirolina(); break;
     case 'hoyo': sonido.caida(); break;
+    case 'pisoton': {
+      sonido.pisoton(); vibrar(30); efectos.polvo(d.x, d.y, d.z, 0.6); efectos.moneda(d.x, d.y + 0.5, d.z);
+      const o = escena.objetos.get(d.id); if (o) o.visible = false;
+      aviso('¡Chof!', 0.8); break;
+    }
+    case 'golpe': sonido.golpe(); camCtl.sacudir(0.25); vibrar([50, 30, 50]); aviso('¡Ay!', 0.9); break;
+    case 'quema': sonido.quema(); vibrar(80); break;
     case 'gema': {
       sonido.gema(); aviso(`💎 Gema ${partida.gemasCogidas}/${partida.gemas.length}`);
       efectos.gema(d.x, d.y, d.z); vibrar([20, 40, 30]);
@@ -417,7 +425,7 @@ function alEvento(tipo, d) {
       setTimeout(() => { $('fundido').classList.remove('negro'); }, 280);
       camCtl.colocar(partida.cuerpo); personaje.reiniciar(); guia.reiniciar(partida.cuerpo.pos);
       if (++caidasTramo >= 3 && !demo) $('btn-ver').hidden = false;
-      aviso(d.tipo === 'agua' ? '¡Al agua!' : d.tipo === 'hoyo' ? '¡Sin salida!' : '¡Cuidado!', 1.2);
+      aviso({ agua: '¡Al agua!', hoyo: '¡Sin salida!', pinchos: '¡Pinchos!', fuego: '¡Quema!' }[d.tipo] || '¡Cuidado!', 1.2);
       if (navigator.vibrate) navigator.vibrate(60);
       break;
     }

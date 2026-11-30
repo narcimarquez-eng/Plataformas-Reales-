@@ -1,5 +1,6 @@
 // Capturas de los elementos del nivel desde la cámara del juego: el personaje se coloca a unos metros de cada uno,
-// mirándolo. node tools/vista-elementos.mjs [fase] [carpeta] [tipos separados por comas]
+// mirándolo. node tools/vista-elementos.mjs [fase] [carpeta] [tipos separados por comas: casa, movil, tramo:chimenea,
+// peligro:pendulo…]
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { servir } from './servir.mjs';
@@ -29,7 +30,9 @@ for (const tipo of tipos) {
       J.congelar(false); J.situar(q.x, q.z, Math.atan2(a.x - q.x, a.z - q.z)); J.simular({}, 0.6);
       return true;
     }
-    const el = esc.elementos.find(e => tipo === 'movil' ? e.tipo === 'plataforma' && e.props.movimiento : e.tipo === tipo);
+    // «peligro:pendulo»: un peligro de esa clase
+    const el = esc.elementos.find(e => tipo === 'movil' ? e.tipo === 'plataforma' && e.props.movimiento
+      : tipo.startsWith('peligro:') ? e.tipo === 'peligro' && e.props.clase === tipo.slice(8) : e.tipo === tipo);
     if (!el) return false;
     // un punto de la ruta a unos 6 m del elemento, mirándolo
     const ruta = esc.juego.ruta.filter(q => q.y != null);

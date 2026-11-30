@@ -56,5 +56,9 @@ export class Sonido {
   voltereta() { if (this._ok()) { this._tono('square', 300, 700, 0.18, 0.07); this._ruido('highpass', 2500, 0.5, 0.25, 0.08, 0, 6000); } }
   potenciador() { if (this._ok()) [440, 554, 659, 880, 1109].forEach((f, i) => this._tono('triangle', f, 0, 0.16, 0.12, i * 0.06)); }
   gema() { if (this._ok()) [1319, 1568, 1976, 2637].forEach((f, i) => this._tono('sine', f, 0, 0.35, 0.12, i * 0.09)); }
+  // peligros: pisar un bicho (rebote y «chof»), golpe de un peligro y pinchazo o quemadura
+  pisoton() { if (this._ok()) { this._ruido('lowpass', 900, 1, 0.12, 0.4); this._tono('square', 220, 660, 0.16, 0.08, 0.03); this._tono('triangle', 880, 0, 0.1, 0.07, 0.16); } }
+  golpe() { if (this._ok()) { this._ruido('lowpass', 400, 1, 0.22, 0.6); this._tono('sawtooth', 160, 70, 0.25, 0.1); } }
+  quema() { if (this._ok()) { this._ruido('highpass', 1800, 0.7, 0.5, 0.3, 0, 600); this._tono('square', 500, 150, 0.35, 0.06); } }
   clic() { if (this._ok()) this._tono('triangle', 700, 500, 0.05, 0.08); }
 }

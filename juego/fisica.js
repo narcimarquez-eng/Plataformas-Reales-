@@ -665,6 +665,21 @@ function pasoTirolina(c, e, mundo, dt, ev) {
   }
 }
 
+// Empujón de un peligro: sale despedido (dx, dz) y hacia arriba, sin control de salto ni agarres; durante tGolpe no
+// le vuelven a dar
+export function empujar(c, dx, dz, fuerza = 7, sube = 6.5) {
+  const l = Math.hypot(dx, dz) || 1;
+  c.vel.x = dx / l * fuerza; c.vel.z = dz / l * fuerza; c.vel.y = sube;
+  c.modo = 'aire'; c.enSuelo = false; c.plataforma = null; c.borde = null; c.pared = null; c.tirolina = null; c.escalera = null;
+  c.salto = null; c.saltando = false; c.planeando = false; c.tCoyote = 0; c.tBuffer = 0;
+  c.tGolpe = 1.2;
+}
+// Rebote al caer encima de un enemigo
+export function rebotar(c, vy = 10) {
+  c.vel.y = vy; c.modo = 'aire'; c.enSuelo = false; c.plataforma = null;
+  c.salto = 'normal'; c.saltando = false; c.cortado = false; c.tCoyote = 0;
+}
+
 // Coloca el cuerpo de pie en el suelo de un punto (salida o punto de control): en el terreno o en una plataforma
 // a ras de él, nunca encima de una que pase por arriba. Con «y», el suelo que haya justo bajo esa altura (encima de
 // una plataforma, p. ej.)

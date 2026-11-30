@@ -10,14 +10,17 @@ import { FASES, opcionesFase } from '../juego/fases.js';
 const require = createRequire(import.meta.url);
 const E = require('../js/escenario-core.js');
 
-test('el bot pasa las 25 fases del juego sin caerse', () => {
-  const mal = [];
+test('el bot pasa las 25 fases del juego sin caerse y esquivando los peligros', () => {
+  const mal = []; let peligros = 0;
   for (const f of FASES) {
     const esc = E.crear(opcionesFase(f));
     assert.ok(esc.juego && esc.juego.ruta, 'la versión de Mundos- copiada da la ruta (esc.juego.ruta)');
+    peligros += (esc.juego.peligros || []).length;
     const r = jugarConBot(new Partida(E, esc, {}), esc.juego);
-    if (!r.llega || r.caidas) mal.push(`${f.id} (semilla ${f.semilla}): ${r.llega ? 'llega' : 'no llega'}, ${r.caidas} caídas`);
+    if (!r.llega || r.caidas || r.golpes) mal.push(`${f.id} (semilla ${f.semilla}): ${r.llega ? 'llega' : 'no llega'}, ${r.caidas} caídas, ${r.golpes} golpes`);
   }
+  console.log(`   ${peligros} peligros en las 25 fases`);
+  assert.ok(peligros > 50, 'la versión de Mundos- pone peligros');
   assert.deepEqual(mal, [], 'fases que no se pasan (vuelve a elegir semillas con tools/elegir-semillas.mjs)');
 });
 

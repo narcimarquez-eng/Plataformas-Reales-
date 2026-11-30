@@ -8,7 +8,7 @@ import { Bot } from './bot.js';
 import { Grabador } from './fantasma.js';
 import { situar } from './fisica.js';
 
-// desde: { x, y, z, rumbo, t (hora del mundo), orden (último punto de control tocado), enSuelo }
+// desde: { x, y, z, rumbo, t (hora del mundo), orden (último punto de control tocado), enSuelo, fuera: [ids de bichos ya quitados] }
 // control: { x, z, rumbo } (el último punto de control)
 // Devuelve los datos del fantasma (con t0 = hora del mundo en que empieza) o null si el bot no lo pasa sin caerse.
 export function demostracion(E, esc, habilidades, desde, control, opts = {}) {
@@ -25,15 +25,17 @@ function intentar(E, esc, habilidades, desde, opts) {
     habilidades,
     alEvento: (tipo, d) => {
       if ((tipo === 'control' && d.orden > (desde.orden || 0)) || tipo === 'meta') fin = fin == null ? t + despues : fin;
-      if (tipo === 'reaparece') cae = true;
+      if (tipo === 'reaparece' || tipo === 'golpe') cae = true;
     }
   });
   p.mundo.t = desde.t; p.mundo.actualizar(0);   // las plataformas que se mueven, donde están ahora
   // los puntos de control ya pasados no cuentan
   for (const k of p.controles) if (k.orden <= (desde.orden || 0)) k.tocado = true;
+  // los bichos que el jugador ya ha quitado de en medio
+  for (const q of p.peligros) if ((desde.fuera || []).includes(q.id)) q.vivo = false;
   situar(p.cuerpo, p.mundo, desde.x, desde.z, desde.rumbo, desde.y);
   if (!desde.control && p.cuerpo.plataforma && p.mundo.moviles.includes(p.cuerpo.plataforma)) return null;
-  const bot = new Bot(esc.juego, p.mundo, {});
+  const bot = new Bot(esc.juego, p.mundo, { peligros: p.peligros });
   bot.recolocar(p.cuerpo.pos);
   const g = new Grabador(0.05);
   for (; t < tMax && !cae && (fin == null || t < fin); t += DT) {

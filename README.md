@@ -43,6 +43,13 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   escalera de roca, trampolín o géiser, tirolina, grieta-rampa-abismo… y chimenea o planeo si el mundo tiene esa
   habilidad) y la cumbre (meseta ancha, pico estrecho o mirador con vallas). En las 25 fases hay 15 finales y 9
   comienzos distintos ([capturas](docs/capturas/)).
+- **Peligros y enemigos** (los pone Mundos-; aquí, el choque en `juego/peligros.js`): cada mundo estrena uno, como
+  las habilidades. Prado: bichos que van y vienen (sáltalos o cae encima para quitarlos de en medio); Otoño: castañas
+  y troncos que bajan rodando por las cuestas; Desierto: pinchos, fijos o que salen y se esconden; Nieve: troncos que se
+  balancean sobre el camino; Volcán: llamaradas que salen y se apagan. Los bichos, las rocas y los troncos empujan
+  (y pueden tirarte al vacío); los pinchos y el fuego devuelven al punto de control. Ninguno en las fases más fáciles
+  y hasta 9 en las últimas; siempre lejos de los saltos y con hueco para pasar. El bot los esquiva: predice dónde
+  estarán (su posición es una función del tiempo) y salta, rodea o espera.
 - **Movimiento**: carrera con inercia y derrape al cambiar de sentido, salto de altura variable (soltar pronto =
   salto corto), 0,12 s de margen para saltar después de dejar el borde y salto guardado si se pulsa hasta 0,14 s
   antes de tocar el suelo. Control en el aire.
@@ -97,6 +104,7 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 | `juego/nivel.js` | Una fase: el escenario como mundo de colisión, monedas, puntos de control, meta, hoyos y estrellas. |
 | `juego/fantasma.js` | Graba la partida del récord y la reproduce (el «fantasma»). |
 | `juego/musica.js`, `juego/efectos.js` | Música de cada mundo compuesta al momento; polvo, destellos y confeti. |
+| `juego/peligros.js` | Choque con los peligros y enemigos (su posición la da `Escenario.estadoPeligro`). |
 | `juego/guia.js`, `juego/ayuda.js` | Flecha del camino; «ver cómo se pasa» (el bot juega el tramo y se graba como fantasma). |
 | `juego/pantalla.js`, `sw.js`, `manifest.webmanifest` | Pantalla completa y horizontal; caché de archivos; instalar como aplicación. |
 | `juego/bot.js` | Bot que juega una fase siguiendo `esc.juego.ruta` y `esc.juego.saltos` (solo decide la entrada, como un mando). |
@@ -129,7 +137,8 @@ los 12 looks de ropa actual a `.glb` (piezas rígidas colgadas de una jerarquía
 animaciones, simplifica la malla, une piezas, pasa las texturas a WebP de 256 px y comprime con meshopt.
 
 ## Pruebas
-- `npm test` (39 pruebas): flecha del camino, modo ayuda y «ver cómo se pasa», personajes que se ganan, variedad entre fases (comienzos, finales y cumbres), mecánicas nuevas con y sin cada habilidad (`test/mecanicas.test.js`), el fantasma, física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
+- `npm test` (42 pruebas): peligros (choque de cada clase, empujón, pisotón y pinchos en una partida; el bot pasa las
+  25 fases sin un golpe), flecha del camino, modo ayuda y «ver cómo se pasa», personajes que se ganan, variedad entre fases (comienzos, finales y cumbres), mecánicas nuevas con y sin cada habilidad (`test/mecanicas.test.js`), el fantasma, física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
   coyote, salto guardado, peldaños y paredes, cuestas y cortados, plataformas giradas, repisas atravesables, agua y
   vacío) y el bot en las 25 fases y en 36 niveles al azar de tres dificultades.
 - `node tools/probar-navegador.mjs [fase] [carpeta]`: abre el juego en Chromium (escritorio 1280×720 y un Pixel 7 en
