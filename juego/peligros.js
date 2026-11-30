@@ -12,7 +12,8 @@ const RAD = Math.PI / 180;
 export function crearPeligros(E, esc) {
   if (!E.estadoPeligro) return [];
   const sDe = new Map(((esc.juego && esc.juego.peligros) || []).map(q => [q.id, q.s]));
-  return esc.elementos.filter(e => e.tipo === 'peligro').map(el => {
+  // (las patrullas no: son los enemigos del juego, en enemigos.js)
+  return esc.elementos.filter(e => e.tipo === 'peligro' && e.props.clase !== 'patrulla').map(el => {
     const p = el.props;
     // centro y radio de la zona que puede tocar (para no mirarlo si se está lejos)
     let cx = el.x, cz = el.z, alcance = 3;

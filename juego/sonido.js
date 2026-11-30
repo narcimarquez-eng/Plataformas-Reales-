@@ -60,5 +60,16 @@ export class Sonido {
   pisoton() { if (this._ok()) { this._ruido('lowpass', 900, 1, 0.12, 0.4); this._tono('square', 220, 660, 0.16, 0.08, 0.03); this._tono('triangle', 880, 0, 0.1, 0.07, 0.16); } }
   golpe() { if (this._ok()) { this._ruido('lowpass', 400, 1, 0.22, 0.6); this._tono('sawtooth', 160, 70, 0.25, 0.1); } }
   quema() { if (this._ok()) { this._ruido('highpass', 1800, 0.7, 0.5, 0.3, 0, 600); this._tono('square', 500, 150, 0.35, 0.06); } }
+  // enemigos: el aviso de cada habilidad
+  enemigo(t) {
+    if (!this._ok()) return;
+    if (t === 'prepara') { this._ruido('bandpass', 500, 2, 0.35, 0.25); this._tono('sawtooth', 90, 70, 0.4, 0.05); }
+    else if (t === 'embiste') { this._ruido('lowpass', 300, 1, 0.6, 0.35, 0, 120); this._tono('sawtooth', 70, 50, 0.5, 0.06); }
+    else if (t === 'eriza') this._ruido('highpass', 3500, 0.8, 0.25, 0.2, 0, 7000);
+    else if (t === 'pica') { this._ruido('highpass', 2500, 1, 0.08, 0.3); this._tono('square', 900, 300, 0.08, 0.05); }
+    else if (t === 'lanza') this._ruido('bandpass', 1200, 1, 0.25, 0.18, 0, 3000);
+    else if (t === 'nieve') this._ruido('lowpass', 1500, 0.7, 0.2, 0.25);
+    else if (t === 'golpea') { this._ruido('lowpass', 220, 0.8, 0.7, 0.8); this._tono('sine', 60, 35, 0.6, 0.35); }
+  }
   clic() { if (this._ok()) this._tono('triangle', 700, 500, 0.05, 0.08); }
 }

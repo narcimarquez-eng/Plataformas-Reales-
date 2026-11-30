@@ -8,6 +8,7 @@
 // Si una versión de Mundos- no trae alguno, simplemente no aparece.
 import { crearMundo, crearCuerpo, situar, pasoFisica, sueloBajo, empujar, rebotar } from './fisica.js';
 import { crearPeligros, contacto, cercanos } from './peligros.js';
+import { Enemigos } from './enemigos.js';
 
 const RAD = Math.PI / 180;
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
@@ -106,6 +107,7 @@ export class Partida {
     this.hoyos = crearDetectorHoyos(esc.juego && esc.juego.ruta);
     this.ayuda = !!opts.ayuda; this.seguros = []; this.tSeguro = 0;
     this.peligros = crearPeligros(E, esc); this.golpes = 0; this.pisotones = 0;
+    this.enemigos = new Enemigos(esc.elementos.filter(e => e.tipo === 'peligro' && e.props.clase === 'patrulla'), this.mundo, esc.terreno.bioma);
   }
   get totalMonedas() { return this.monedas.length; }
 
@@ -156,6 +158,8 @@ export class Partida {
         this.alEvento('control', k);
       }
     }
+    if (c.tGolpe > 0) c.tGolpe -= dt;
+    if (this.enemigos.bichos.length) this._enemigos(c, dt);
     if (this.peligros.length && this._peligros(c, dt)) return ev;
     if (this.ayuda) this._apuntarSeguro(c, dt);
     if (this.meta && Math.hypot(this.meta.x - p.x, this.meta.z - p.z) < this.meta.radio && Math.abs(p.y - this.meta.y) < 4) {
@@ -167,8 +171,23 @@ export class Partida {
   }
 
   // Peligros: empujón, rebote (y el enemigo se va) o vuelta al último punto de control. true si ha habido caída.
+  // Enemigos: se mueven y atacan; caerles encima los quita (y rebota), si no empujan
+  _enemigos(c, dt) {
+    const en = this.enemigos;
+    en.paso(dt, { x: c.pos.x, y: c.pos.y, z: c.pos.z, vx: c.vel.x, vz: c.vel.z });
+    for (const e of en.eventos) this.alEvento('enemigo', e);
+    en.eventos.length = 0;
+    const r = en.contacto(c.pos, c.vel.y);
+    if (!r) return;
+    if (r.tipo === 'pisoton') {
+      en.quitar(r.e); this.pisotones++; rebotar(c);
+      this.alEvento('pisoton', { id: r.e.id, clase: 'patrulla', bicho: r.e.tipo, x: c.pos.x, y: c.pos.y, z: c.pos.z });
+    } else if (!(c.tGolpe > 0)) {
+      this.golpes++; empujar(c, r.dx, r.dz, r.fuerza, r.sube);
+      this.alEvento('golpe', { id: r.e && r.e.id, clase: 'patrulla', bicho: r.e ? r.e.tipo : r.bola ? 'nieve' : 'onda', x: c.pos.x, y: c.pos.y, z: c.pos.z });
+    }
+  }
   _peligros(c, dt) {
-    if (c.tGolpe > 0) c.tGolpe -= dt;
     for (const pz of cercanos(this.peligros, c.pos.x, c.pos.z, 1)) {
       const r = contacto(pz, pz.estado(this.mundo.t), c.pos, c.vel.y);
       if (!r) continue;

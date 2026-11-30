@@ -8,7 +8,8 @@ import { Bot } from './bot.js';
 import { Grabador } from './fantasma.js';
 import { situar } from './fisica.js';
 
-// desde: { x, y, z, rumbo, t (hora del mundo), orden (último punto de control tocado), enSuelo, fuera: [ids de bichos ya quitados] }
+// desde: { x, y, z, rumbo, t (hora del mundo), orden (último punto de control tocado), enSuelo, fuera: [ids de peligros quitados],
+//          enemigos (los de la partida del jugador, que se copian) }
 // control: { x, z, rumbo } (el último punto de control)
 // Devuelve los datos del fantasma (con t0 = hora del mundo en que empieza) o null si el bot no lo pasa sin caerse.
 export function demostracion(E, esc, habilidades, desde, control, opts = {}) {
@@ -33,9 +34,11 @@ function intentar(E, esc, habilidades, desde, opts) {
   for (const k of p.controles) if (k.orden <= (desde.orden || 0)) k.tocado = true;
   // los bichos que el jugador ya ha quitado de en medio
   for (const q of p.peligros) if ((desde.fuera || []).includes(q.id)) q.vivo = false;
+  // los enemigos, como están ahora en la partida del jugador
+  if (desde.enemigos) { p.enemigos = desde.enemigos.clonar(); p.enemigos.mundo = p.mundo; }
   situar(p.cuerpo, p.mundo, desde.x, desde.z, desde.rumbo, desde.y);
   if (!desde.control && p.cuerpo.plataforma && p.mundo.moviles.includes(p.cuerpo.plataforma)) return null;
-  const bot = new Bot(esc.juego, p.mundo, { peligros: p.peligros });
+  const bot = new Bot(esc.juego, p.mundo, { peligros: p.peligros, enemigos: p.enemigos });
   bot.recolocar(p.cuerpo.pos);
   const g = new Grabador(0.05);
   for (; t < tMax && !cae && (fin == null || t < fin); t += DT) {

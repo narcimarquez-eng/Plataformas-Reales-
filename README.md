@@ -43,13 +43,22 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   escalera de roca, trampolín o géiser, tirolina, grieta-rampa-abismo… y chimenea o planeo si el mundo tiene esa
   habilidad) y la cumbre (meseta ancha, pico estrecho o mirador con vallas). En las 25 fases hay 15 finales y 9
   comienzos distintos ([capturas](docs/capturas/)).
-- **Peligros y enemigos** (los pone Mundos-; aquí, el choque en `juego/peligros.js`): cada mundo estrena uno, como
-  las habilidades. Prado: bichos que van y vienen (sáltalos o cae encima para quitarlos de en medio); Otoño: castañas
-  y troncos que bajan rodando por las cuestas; Desierto: pinchos, fijos o que salen y se esconden; Nieve: troncos que se
-  balancean sobre el camino; Volcán: llamaradas que salen y se apagan. Los bichos, las rocas y los troncos empujan
-  (y pueden tirarte al vacío); los pinchos y el fuego devuelven al punto de control. Ninguno en las fases más fáciles
-  y hasta 9 en las últimas; siempre lejos de los saltos y con hueco para pasar. El bot los esquiva: predice dónde
-  estarán (su posición es una función del tiempo) y salta, rodea o espera.
+- **Enemigos con habilidades** (`juego/enemigos.js`, modelos hechos con Blender en `enemigos/`): Mundos- dice dónde
+  patrullan y el juego decide qué bicho es y cómo se porta. Cada mundo estrena el suyo y en los de después salen
+  también los de antes: el **escarabajo cornudo** (Prado) rasca el suelo y embiste si te ve delante; el **erizo**
+  (Otoño) se hace una bola de púas si te acercas; el **escorpión** (Desierto) levanta la cola y pica delante; el
+  **pingüino** (Nieve) tira bolas de nieve adonde vas (solo desequilibran); el **gólem de magma** (Volcán) golpea el
+  suelo y sale una onda de fuego que hay que saltar. Caerles encima los quita, salvo cuando se protegen (bola de púas,
+  cola levantada, brazos arriba). [Modelos](docs/capturas/enemigos-blender.jpg) y [en el juego](docs/capturas/enemigos-juego.jpg).
+  Los modelos se rehacen con `python tools/enemigos/modelar.py` (bpy, Blender como módulo de Python: piezas
+  colgadas unas de otras, animaciones andar/quieto/prepara/ataque y sombreado en los vértices) y
+  `node tools/enemigos/comprimir.mjs`; `node tools/vista-enemigos.mjs carpeta fase…` los fotografía en el juego.
+- **Peligros** (los pone Mundos-; aquí, el choque en `juego/peligros.js`): Otoño estrena castañas y troncos que bajan
+  rodando por las cuestas; Desierto, pinchos fijos o que salen y se esconden; Nieve, troncos que se balancean sobre el
+  camino; Volcán, llamaradas que salen y se apagan. Lo que rueda y los troncos empujan (y pueden tirarte al vacío);
+  los pinchos y el fuego devuelven al punto de control. Siempre lejos de los saltos y con hueco para pasar. El bot
+  esquiva peligros y enemigos: predice dónde estarán (los peligros son una función del tiempo; los enemigos se copian
+  y se simulan a la vez) y salta, rodea o espera.
 - **Movimiento**: carrera con inercia y derrape al cambiar de sentido, salto de altura variable (soltar pronto =
   salto corto), 0,12 s de margen para saltar después de dejar el borde y salto guardado si se pulsa hasta 0,14 s
   antes de tocar el suelo. Control en el aire.
@@ -104,6 +113,7 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 | `juego/nivel.js` | Una fase: el escenario como mundo de colisión, monedas, puntos de control, meta, hoyos y estrellas. |
 | `juego/fantasma.js` | Graba la partida del récord y la reproduce (el «fantasma»). |
 | `juego/musica.js`, `juego/efectos.js` | Música de cada mundo compuesta al momento; polvo, destellos y confeti. |
+| `juego/enemigos.js`, `juego/dibujo-enemigos.js`, `enemigos/` | Enemigos: comportamiento (sin three.js) y dibujo con sus modelos y animaciones. |
 | `juego/peligros.js` | Choque con los peligros y enemigos (su posición la da `Escenario.estadoPeligro`). |
 | `juego/guia.js`, `juego/ayuda.js` | Flecha del camino; «ver cómo se pasa» (el bot juega el tramo y se graba como fantasma). |
 | `juego/pantalla.js`, `sw.js`, `manifest.webmanifest` | Pantalla completa y horizontal; caché de archivos; instalar como aplicación. |
@@ -137,8 +147,9 @@ los 12 looks de ropa actual a `.glb` (piezas rígidas colgadas de una jerarquía
 animaciones, simplifica la malla, une piezas, pasa las texturas a WebP de 256 px y comprime con meshopt.
 
 ## Pruebas
-- `npm test` (42 pruebas): peligros (choque de cada clase, empujón, pisotón y pinchos en una partida; el bot pasa las
-  25 fases sin un golpe), flecha del camino, modo ayuda y «ver cómo se pasa», personajes que se ganan, variedad entre fases (comienzos, finales y cumbres), mecánicas nuevas con y sin cada habilidad (`test/mecanicas.test.js`), el fantasma, física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
+- `npm test` (49 pruebas): enemigos (habilidad de cada uno, pisotones, bolas y ondas, copia para predecir),
+  peligros (choque de cada clase, empujón, pisotón y pinchos en una partida; el bot pasa las
+  25 fases sin caerse y con algún golpe suelto como mucho), flecha del camino, modo ayuda y «ver cómo se pasa», personajes que se ganan, variedad entre fases (comienzos, finales y cumbres), mecánicas nuevas con y sin cada habilidad (`test/mecanicas.test.js`), el fantasma, física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
   coyote, salto guardado, peldaños y paredes, cuestas y cortados, plataformas giradas, repisas atravesables, agua y
   vacío) y el bot en las 25 fases y en 36 niveles al azar de tres dificultades.
 - `node tools/probar-navegador.mjs [fase] [carpeta]`: abre el juego en Chromium (escritorio 1280×720 y un Pixel 7 en

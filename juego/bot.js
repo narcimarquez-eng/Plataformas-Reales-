@@ -182,6 +182,7 @@ export class Bot {
     this.mundo = mundo;
     this.i = 0; this.enSalto = null; this.tSalto = 0;
     this.peligros = (opts && opts.peligros) || []; this.saltoPeligro = null;
+    this.enemigos = (opts && opts.enemigos) || null;
   }
   // Lanzado por un trampolín o un géiser: el salto que toca es el siguiente con «impulso»
   _rebote() {
@@ -209,13 +210,15 @@ export class Bot {
   // Entrada para este paso, esquivando los peligros que haya cerca
   decidir(c, dt) {
     const e = this._decidir(c, dt);
-    return this.peligros.length ? this._esquivar(c, e) : e;
+    return this.peligros.length || (this.enemigos && this.enemigos.bichos.length) ? this._esquivar(c, e) : e;
   }
   // ¿Con qué peligro choca y cuándo, si sigue en la dirección (ux, uz) (y si salta ahora)? Simula su carrera
   // (aceleración, gravedad, suelo) 1,5 s y mira dónde estará cada peligro en cada instante (estadoPeligro es una
   // función del tiempo). Los pisotones no cuentan como choque.
   _choque(c, ux, uz, saltar, lista, pisarVale = true) {
     const DT = 0.04, H = 1.5, t0 = this.mundo.t;
+    // los enemigos reaccionan al jugador: se copia su estado y se simula a la vez
+    const en = this._hayEnemigos(c) ? this.enemigos.clonar() : null;
     let x = c.pos.x, z = c.pos.z, y = c.pos.y, vx = c.vel.x, vz = c.vel.z, vy = saltar ? A.V_SALTO : 0, aire = saltar;
     for (let t = DT; t <= H; t += DT) {
       const acel = (aire ? A.ACEL_AIRE : A.ACEL_SUELO) * DT, ox = ux * A.VEL_MAX - vx, oz = uz * A.VEL_MAX - vz, ol = Math.hypot(ox, oz);
@@ -228,13 +231,24 @@ export class Bot {
       const g = sueloBajo(this.mundo, x, z, y + A.PELDANO).h;
       if (aire) { vy -= A.GRAVEDAD * (vy < 0 ? A.GRAVEDAD_CAIDA : 1) * DT; y += vy * DT; if (y <= g) { y = g; vy = 0; aire = false; } }
       else y = g;
-      for (const pz of lista) { const r = contacto(pz, pz.estado(t0 + t), { x, y, z }, vy); if (r && (r.tipo !== 'pisoton' || !pisarVale)) return { t, pz }; }
+      for (const pz of lista) {
+        const r = contacto(pz, pz.estado(t0 + t), { x, y, z }, vy)
+          // (el péndulo, con margen: también un poco antes y un poco después)
+          || (pz.clase === 'pendulo' && (contacto(pz, pz.estado(t0 + t - 0.15), { x, y, z }, vy) || contacto(pz, pz.estado(t0 + t + 0.15), { x, y, z }, vy)));
+        if (r && (r.tipo !== 'pisoton' || !pisarVale)) return { t, pz };
+      }
+      if (en) {
+        en.paso(DT, { x, y, z, vx, vz });
+        const r = en.contacto({ x, y, z }, vy);
+        if (r && (r.tipo !== 'pisoton' || !pisarVale)) return { t, pz: { clase: 'enemigo', e: r.e, p: {} } };
+      }
     }
     return null;
   }
   // Esquivar: seguir si no choca; saltar si el choque está cerca y saltando no choca; rodear un poco; con los bichos y
   // las rocas, seguir hasta tenerlos cerca (entonces se saltan); si no, esperar (pinchos y fuego que van y vienen,
   // el péndulo) frenando.
+  _hayEnemigos(c) { return !!(this.enemigos && this.enemigos.cerca(c.pos.x, c.pos.z, 16)); }
   _esquivar(c, e) {
     // al caer de un salto por un peligro, de vuelta al plan (si ha pasado por encima del despegue de un salto, vuelve a él)
     if (c.enSuelo && this.saltoPeligro) { const i0 = this.saltoPeligro.i; this.saltoPeligro = null; this.recolocar(c.pos, i0 - 2, i0 + 10); }
@@ -249,16 +263,24 @@ export class Bot {
     // algo (el rebote lo desbarataría); se espera un momento a que se aparte
     if (c.enSuelo && e.saltoPulsado && !e.agachar) {
       const lista = cercanos(this.peligros, c.pos.x, c.pos.z, 13), l = Math.hypot(e.x, e.z);
-      const ch = lista.length && l > 0.1 && this._choque(c, e.x / l, e.z / l, true, lista, false);
+      const ch = (lista.length || this._hayEnemigos(c)) && l > 0.1 && this._choque(c, e.x / l, e.z / l, true, lista, false);
       if (ch) return { x: 0, z: 0, salto: false, saltoPulsado: false };
     }
     if (!c.enSuelo || c.modo !== 'suelo' || e.salto || e.agachar || this.enSalto) return e;
-    const l = Math.hypot(e.x, e.z); if (l < 0.1) return e;
-    const lista = cercanos(this.peligros, c.pos.x, c.pos.z, 13); if (!lista.length) return e;
+    const l = Math.hypot(e.x, e.z);
+    const lista = cercanos(this.peligros, c.pos.x, c.pos.z, 13); if (!lista.length && !this._hayEnemigos(c)) return e;
+    if (l < 0.1) {
+      // esperando quieto (a una plataforma, p. ej.): si le va a dar algo (una bola de nieve, una onda), salta en el
+      // sitio o se aparta un poco
+      const q = this._choque(c, 0, 0, false, lista);
+      if (!q || q.t > 0.5) return e;
+      if (!this._choque(c, 0, 0, true, lista)) return { x: 0, z: 0, salto: true, saltoPulsado: true };
+      return e;
+    }
     const ux = e.x / l, uz = e.z / l, ch = this._choque(c, ux, uz, false, lista);
     if (!ch) return e;
     // se saltan los bichos, las rocas y los pinchos (bajos); el fuego (alto) y el péndulo se esperan
-    const saltable = ch.pz.clase === 'patrulla' || ch.pz.clase === 'rodante' || ch.pz.clase === 'pinchos';
+    const saltable = ch.pz.clase === 'enemigo' || ch.pz.clase === 'rodante' || ch.pz.clase === 'pinchos';
     if (saltable && ch.t < 0.45 && !this._choque(c, ux, uz, true, lista)) {
       let lejos = Math.min(7, Math.max(3.5, Math.hypot(c.vel.x, c.vel.z) * ch.t + 3));
       // sin pasar del despegue del próximo salto del recorrido
@@ -269,11 +291,12 @@ export class Bot {
       this.saltoPeligro = { x: c.pos.x + ux * lejos, z: c.pos.z + uz * lejos, i: this.i };
       return { ...e, salto: true, saltoPulsado: true };
     }
-    for (const ang of [0.45, -0.45, 0.8, -0.8]) {
+    // (rodear no sirve con el péndulo: barre el camino de lado a lado)
+    for (const ang of ch.pz.clase === 'pendulo' ? [] : [0.45, -0.45, 0.8, -0.8]) {
       const ca = Math.cos(ang), sa = Math.sin(ang), rx = ux * ca - uz * sa, rz = ux * sa + uz * ca;
       if (!this._choque(c, rx, rz, false, lista)) return { ...e, x: rx * l, z: rz * l };
     }
-    if ((ch.pz.clase === 'patrulla' || ch.pz.clase === 'rodante') && ch.t >= 0.45) return e;
+    if ((ch.pz.clase === 'enemigo' || ch.pz.clase === 'rodante') && ch.t >= 0.45) return e;
     const vh = Math.hypot(c.vel.x, c.vel.z);
     return { x: vh > 0.5 ? -c.vel.x / vh : 0, z: vh > 0.5 ? -c.vel.z / vh : 0, salto: false, saltoPulsado: false };
   }
@@ -370,7 +393,7 @@ export class Bot {
 // Juega una partida entera con el bot. Devuelve { llega, tiempo, caidas, fallos: [{ salto, tipo }] }
 export function jugarConBot(partida, juego, opts = {}) {
   const DT = 1 / 120, tMax = opts.tMax || 600;
-  const bot = new Bot(juego, partida.mundo, { gemas: !!opts.gemas, peligros: partida.peligros });
+  const bot = new Bot(juego, partida.mundo, { gemas: !!opts.gemas, peligros: partida.peligros, enemigos: partida.enemigos });
   const fallos = [];
   let llega = false, donde = null;
   const antes = partida.alEvento;

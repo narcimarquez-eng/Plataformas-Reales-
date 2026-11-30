@@ -15,6 +15,7 @@ import { Ambiente } from './ambiente.js';
 import { Musica } from './musica.js';
 import { Efectos } from './efectos.js';
 import { Guia } from './guia.js';
+import { DibujoEnemigos } from './dibujo-enemigos.js';
 import { demostracion } from './ayuda.js';
 import { puedePantallaCompleta, enPantallaCompleta, comoApp, esIOS, ponerPantallaCompleta, alCambiarPantalla } from './pantalla.js';
 import { MUNDOS, FASES, NOMBRES, faseAleatoria, semillaAlAzar, nombreDificultad, fasePorId, opcionesFase, tiempoOro, leerProgreso, guardarProgreso, apuntarResultado, abierta, estrellasMundo, gemasMundo, leerFantasma, guardarFantasma, totales, personajeAbierto, textoRequisito } from './fases.js';
@@ -50,7 +51,9 @@ renderer.shadowMap.type = Q.escena === 'baja' ? THREE.PCFShadowMap : THREE.PCFSo
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 $('lienzo').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const camara = new THREE.PerspectiveCamera(tactil ? 68 : 60, innerWidth / innerHeight, 0.1, 6000);
+// plano cercano a 0,35 m (la cámara nunca se acerca tanto): con 0,1 la profundidad pierde precisión y las superficies
+// casi juntas (azoteas, suelos de las casas) parpadean, sobre todo en el móvil
+const camara = new THREE.PerspectiveCamera(tactil ? 68 : 60, innerWidth / innerHeight, 0.35, 6000);
 
 const escena = new Escena3D({
   scene, renderer, editor: false, calidad: Q.escena, etiquetas: false, mostrarAreas: false,
@@ -85,6 +88,7 @@ function aplicarAyuda() {
 let personajes = [], datosFantasma = null, grabador = null, guia = null;
 const ambiente = new Ambiente(scene, Q.escena === 'baja');
 const efectos = new Efectos(scene, Q.escena === 'baja');
+const dibujoEnemigos = new DibujoEnemigos(scene, loader, Q.escena === 'baja');
 
 // --- Estado ---
 let estado = 'carga';          // carga | menu | jugando | pausa | fin
@@ -288,6 +292,9 @@ async function empezarFase(f) {
 function nuevaPartida() {
   const p = new Partida(E, esc, { alEvento, habilidades: fase.mundo.habilidades, ayuda: ajustes.ayuda });
   demo = null; caidasTramo = 0; guiaFantasma.visible = false; $('btn-ver').hidden = true;
+  // los bichos los dibuja el juego (con sus modelos y animaciones): fuera el dibujo sencillo de Mundos-
+  for (const el of esc.elementos) if (el.tipo === 'peligro' && el.props.clase === 'patrulla') { const o = escena.objetos.get(el.id); if (o) o.visible = false; }
+  dibujoEnemigos.poner(p.enemigos).catch(e => console.warn('Enemigos:', e));
   for (const x of [...p.monedas, ...p.gemas, ...p.potenciadores, ...p.mundo.moviles, ...p.peligros]) { const o = escena.objetos.get(x.id); if (o) o.visible = true; }
   // las gemas ya cogidas en otra partida se ven translúcidas… y se pueden volver a coger (cuentan una vez)
   datosFantasma = leerFantasma(fase.id);
@@ -330,7 +337,7 @@ function verComoSePasa() {
   const c = partida.cuerpo;
   const d = demostracion(E, esc, fase.mundo.habilidades,
     { x: c.pos.x, y: c.pos.y, z: c.pos.z, rumbo: c.rumbo, t: partida.mundo.t, orden: partida.reaparicion.orden || 0, enSuelo: c.enSuelo,
-      fuera: partida.peligros.filter(q => !q.vivo).map(q => q.id) }, partida.reaparicion);
+      fuera: partida.peligros.filter(q => !q.vivo).map(q => q.id), enemigos: partida.enemigos }, partida.reaparicion);
   $('btn-ver').hidden = true;
   if (!d) { aviso('Este tramo no sé enseñártelo 😅', 2); return; }
   // si empieza en el punto de control, el jugador va allí
@@ -392,6 +399,14 @@ function alEvento(tipo, d) {
     }
     case 'golpe': sonido.golpe(); camCtl.sacudir(0.25); vibrar([50, 30, 50]); aviso('¡Ay!', 0.9); break;
     case 'quema': sonido.quema(); vibrar(80); break;
+    case 'enemigo': {
+      // solo si está cerca (los de lejos no se oyen)
+      const c = partida.cuerpo; if (Math.hypot(d.x - c.pos.x, d.z - c.pos.z) > 25) break;
+      sonido.enemigo(d.tipo);
+      if (d.tipo === 'nieve') efectos.chapuzon(d.x, d.y, d.z);
+      if (d.tipo === 'golpea') { efectos.polvo(d.x, d.y, d.z, 1); if (Math.hypot(d.x - c.pos.x, d.z - c.pos.z) < 10) camCtl.sacudir(0.15); }
+      break;
+    }
     case 'gema': {
       sonido.gema(); aviso(`💎 Gema ${partida.gemasCogidas}/${partida.gemas.length}`);
       efectos.gema(d.x, d.y, d.z); vibrar([20, 40, 30]);
@@ -603,6 +618,7 @@ function bucle(ahora) {
   escena.actualizar(dt, camara);
   ambiente.actualizar(dt, camara);
   efectos.actualizar(dt);
+  dibujoEnemigos.actualizar(estado === 'jugando' || estado === 'fin' ? dt : 0);
   musica.actualizar();
   renderer.render(scene, camara);
   vigilarRendimiento(dt);
@@ -651,12 +667,24 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   // Gancho para las pruebas (tools/probar-navegador.mjs): avanza la simulación «segundos» con una entrada fija,
   // sin depender de los fps del navegador (sin GPU, Chromium dibuja a ~1 fps)
   window.__juego = {
-    partida: () => partida, estado: () => estado, fase: () => fase, esc: () => esc, renderer, escena, camara, controles,
+    partida: () => partida, estado: () => estado, fase: () => fase, esc: () => esc, renderer, escena, camara, controles, dibujoEnemigos,
     congelar(v) { congelado = !!v; },
     // estado de las ayudas y la música (pruebas)
     extra: () => ({ demo: !!demo, guia: !$('hud-guia').hidden, guiaTxt: $('txt-guia').textContent, musica: musica.tema && musica.tema.bpm, verPausa: !$('btn-ver-pausa').hidden, guiaVisible: [guiaFantasma.raiz.visible, !!guiaFantasma.modelo, demo && +(partida.mundo.t - demo.t0).toFixed(1), demo && demo.tiempo], guiaPos: guiaFantasma.raiz.position.toArray().map(v => +v.toFixed(1)), jugador: partida.cuerpo.pos }),
     // lleva al personaje a un punto (para las capturas de los elementos)
-    situar(x, z, rumbo) { situar(partida.cuerpo, partida.mundo, x, z, rumbo); camCtl.colocar(partida.cuerpo); },
+    situar(x, z, rumbo, y) { situar(partida.cuerpo, partida.mundo, x, z, rumbo, y); camCtl.colocar(partida.cuerpo); },
+    // el bot juega «segundos» (o hasta que «parar(partida)» diga basta), con la cámara siguiéndolo (capturas)
+    async jugarBot(segundos, parar) {
+      const { Bot } = await import('./bot.js');
+      if (!this._bot) this._bot = new Bot(esc.juego, partida.mundo, { peligros: partida.peligros });
+      const bot = this._bot;
+      for (let t = 0, k = 0; t < segundos; t += DT, k++) {
+        partida.paso(bot.decidir(partida.cuerpo, DT), DT);
+        if (k % 2 === 0) { camCtl.actualizar(DT * 2, partida.cuerpo, { camara: { x: 0, y: 0 } }); personaje.actualizar(DT * 2, partida.cuerpo, sueloBajo(partida.mundo, partida.cuerpo.pos.x, partida.cuerpo.pos.z, partida.cuerpo.pos.y + 0.1).h, AJUSTES.V_SALTO); }
+        if (parar && parar(partida)) break;
+      }
+      const c = partida.cuerpo; return { x: c.pos.x, y: c.pos.y, z: c.pos.z, modo: c.modo, plataforma: c.plataforma && c.plataforma.id };
+    },
     simular(ent, segundos) {
       let pulsado = !!ent.saltoPulsado, t = 0;
       while (t < segundos) {

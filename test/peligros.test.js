@@ -50,25 +50,15 @@ test('rodante, péndulo, pinchos y llamarada', () => {
   assert.equal(contacto(ll, ll.estado(2), en(0.5, 0, 0), 0), null);
 });
 
-test('en una partida: empujón con tiempo sin golpes, pisotón que quita el bicho, pinchos al punto de control', () => {
+test('en una partida: pinchos al punto de control; las patrullas ya no son peligros, son enemigos', () => {
   const f = FASES.find(x => x.id === 'desierto-2');
   const esc = E.crear(opcionesFase(f)), ev = [];
   const p = new Partida(E, esc, { habilidades: f.mundo.habilidades, alEvento: (t, d) => ev.push(t) });
-  const bicho = p.peligros.find(q => q.clase === 'patrulla'), pinchos = p.peligros.find(q => q.clase === 'pinchos');
-  assert.ok(bicho && pinchos, 'desierto-2 tiene patrulla y pinchos');
+  assert.ok(!p.peligros.some(q => q.clase === 'patrulla'), 'patrullas fuera de los peligros');
+  assert.ok(p.enemigos.bichos.length > 0, 'y dentro de los enemigos');
+  const pinchos = p.peligros.find(q => q.clase === 'pinchos');
+  assert.ok(pinchos, 'desierto-2 tiene pinchos');
   const c = p.cuerpo, nada = { x: 0, z: 0, salto: false, saltoPulsado: false };
-  // de lado contra el bicho
-  let e = bicho.estado(p.mundo.t);
-  c.pos.x = e.x + 0.5; c.pos.z = e.z; c.pos.y = e.y - bicho.p.alto / 2; c.vel.y = 0;
-  p.paso(nada, 1 / 120);
-  assert.ok(ev.includes('golpe') && c.vel.y > 0 && c.tGolpe > 0, 'empujón');
-  // encima, cayendo
-  ev.length = 0; c.tGolpe = 0; e = bicho.estado(p.mundo.t);
-  c.pos.x = e.x; c.pos.z = e.z; c.pos.y = e.y + 0.3; c.vel.y = -6; c.modo = 'aire'; c.enSuelo = false;
-  p.paso(nada, 1 / 120);
-  assert.ok(ev.includes('pisoton') && !bicho.vivo && c.vel.y > 5, 'pisotón');
-  // pinchos activos: vuelta al punto de control
-  ev.length = 0;
   let t = p.mundo.t; while (!pinchos.estado(t).activo) t += 0.05;
   p.mundo.t = t - 1 / 120;
   c.pos.x = pinchos.el.x; c.pos.z = pinchos.el.z; c.pos.y = pinchos.p.suelo; c.vel.y = 0; c.tGolpe = 0;
