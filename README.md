@@ -32,7 +32,7 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **Cada fase es distinta de principio a fin**: el generador elige por semilla el primer bloque (entre 9 comienzos
   fáciles), el orden de los del medio, el gran final (abismo, pared con repisas, pilares, plataformas móviles,
   escalera de roca, trampolín o géiser, tirolina, grieta-rampa-abismo… y chimenea o planeo si el mundo tiene esa
-  habilidad) y la cumbre (meseta ancha, pico estrecho o mirador con vallas). En las 25 fases hay 15 finales y 8
+  habilidad) y la cumbre (meseta ancha, pico estrecho o mirador con vallas). En las 25 fases hay 15 finales y 9
   comienzos distintos ([capturas](docs/capturas/)).
 - **Movimiento**: carrera con inercia y derrape al cambiar de sentido, salto de altura variable (soltar pronto =
   salto corto), 0,12 s de margen para saltar después de dejar el borde y salto guardado si se pulsa hasta 0,14 s

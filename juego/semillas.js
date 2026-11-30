@@ -1,6 +1,6 @@
 // Semillas comprobadas con el bot (tools/elegir-semillas.mjs). No editar a mano.
 export const SEMILLAS = {
-  "mundos": "c714ba81e733eed28c4b8ae1c2dde1369dfc1f77",
+  "mundos": "a1ea30dbb403a3cd1c908c857e488a4259313566",
   "fases": {
     "prado-1": {
       "semilla": 101,
@@ -70,9 +70,9 @@ export const SEMILLAS = {
     },
     "desierto-2": {
       "semilla": 302,
-      "recorrido": 505,
-      "saltos": 28,
-      "tiempoBot": 74.4
+      "recorrido": 484,
+      "saltos": 23,
+      "tiempoBot": 70.1
     },
     "desierto-3": {
       "semilla": 303,
@@ -100,9 +100,9 @@ export const SEMILLAS = {
     },
     "nieve-2": {
       "semilla": 402,
-      "recorrido": 711,
-      "saltos": 43,
-      "tiempoBot": 105.6
+      "recorrido": 695,
+      "saltos": 51,
+      "tiempoBot": 118
     },
     "nieve-3": {
       "semilla": 403,
