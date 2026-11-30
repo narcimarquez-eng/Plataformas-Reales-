@@ -221,8 +221,15 @@ export class Bot {
     this.enemigos = (opts && opts.enemigos) || null;
   }
   // Lanzado por un trampolín o un géiser: el salto que toca es el siguiente con «impulso»
-  _rebote() {
-    // (el que sale del trampolín en el que acaba de rebotar: el de despegue más cercano, no el primero)
+  _rebote(cercano) {
+    if (!cercano) {   // el primero con impulso que venga
+      for (let k = this.i; k < Math.min(this.plan.length, this.i + 6); k++) {
+        const q = this.plan[k];
+        if (q.tipo === 'salto' && q.salto.impulso) { if (this.enSalto !== q) { this.enSalto = q; this.i = k; this.tSalto = 0; } return true; }
+      }
+      return false;
+    }
+    // (setas: el que sale de la seta en la que acaba de rebotar: el de despegue más cercano, no el primero)
     let mejor = null, md = Infinity, km = -1;
     for (let k = this.i; k < Math.min(this.plan.length, this.i + 9); k++) {
       const q = this.plan[k];
@@ -374,7 +381,11 @@ export class Bot {
     // (un rebote nuevo: la velocidad vertical pega un salto hacia arriba)
     const reboteNuevo = c.vel.y - (this.vyAnt == null ? c.vel.y : this.vyAnt) > 4;
     this.vyAnt = c.vel.y;
-    if (c.modo === 'aire' && c.salto === 'rebote') { if (!this.enRebote || reboteNuevo) { this.enRebote = true; this._rebote(); } } else this.enRebote = false;   // lanzado por un trampolín o un géiser
+    // (setas de las pruebas: se elige al rebotar; trampolines y géiseres de las fases: como siempre, en cada paso)
+    if (c.modo === 'aire' && c.salto === 'rebote') {
+      if (this.plan[this.i] && this.plan[this.i].salto && this.plan[this.i].salto.tipo === 'seta') { if (!this.enRebote || reboteNuevo) { this.enRebote = true; this._rebote(true); } }
+      else this._rebote(true);
+    } else this.enRebote = false;   // lanzado por un trampolín o un géiser
     if (this.enSalto) {
       // en el aire: hacia el punto de caída (que va con la plataforma, si se mueve), frenando al llegar encima
       this.tSalto += dt;

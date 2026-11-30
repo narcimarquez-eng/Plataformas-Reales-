@@ -71,9 +71,9 @@ export const PRUEBAS = {
         const radio = lerp(1.3, 0.8, d);
         plat.push({ id: `${pl.id}:s${k}`, x: q.x, z: q.z, rot: 0, ancho: radio * 2, fondo: radio * 2, arriba: alto, abajo: M.fondoY, forma: 'elipse', estilo: 'seta', impulso: 5.5 + d * 2 });
         // (el salto que sale de una seta lo da su rebote: «impulso»; el primero, desde el andén, es normal)
-        const sl = salto(M, ant, { u, v, y: alto }, 'trampolin'); if (k > 0) sl.impulso = true; camino.push(sl); ant = { u, v, y: alto };
+        const sl = salto(M, ant, { u, v, y: alto }, 'seta'); if (k > 0) sl.impulso = true; camino.push(sl); ant = { u, v, y: alto };
       }
-      const fin = salto(M, ant, { u: M.L / 2 + 1, v: 0, y: M.y }, 'prueba'); fin.impulso = true; camino.push(fin);
+      const fin = salto(M, ant, { u: M.L / 2 + 1, v: 0, y: M.y }, 'seta'); fin.impulso = true; camino.push(fin);
       return { plataformas: plat, camino };
     }
   },
