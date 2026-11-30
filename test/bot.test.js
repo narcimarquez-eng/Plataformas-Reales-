@@ -11,18 +11,21 @@ const require = createRequire(import.meta.url);
 const E = require('../js/escenario-core.js');
 
 test('el bot pasa las 25 fases del juego sin caerse, esquivando los peligros y los enemigos', () => {
-  const mal = []; let peligros = 0, golpes = 0;
+  const mal = []; let peligros = 0, golpes = 0, bichos = 0;
   for (const f of FASES) {
     const esc = E.crear(opcionesFase(f));
     assert.ok(esc.juego && esc.juego.ruta, 'la versión de Mundos- copiada da la ruta (esc.juego.ruta)');
     peligros += (esc.juego.peligros || []).length;
-    const r = jugarConBot(new Partida(E, esc, {}), esc.juego);
+    const pa = new Partida(E, esc, {}); bichos += pa.enemigos.bichos.length;
+    const r = jugarConBot(pa, esc.juego);
     if (!r.llega || r.caidas) mal.push(`${f.id} (semilla ${f.semilla}): ${r.llega ? 'llega' : 'no llega'}, ${r.caidas} caídas`);
     golpes += r.golpes;
   }
   // los bichos reaccionan (y una bola de nieve puede alcanzar al bot quieto): algún golpe suelto, sin caerse
-  console.log(`   golpes en las 25 fases: ${golpes}`);
-  assert.ok(golpes <= 3, `${golpes} golpes`);
+  // (los bichos reaccionan: el bot se lleva algún golpe suelto; como mucho uno por cada diez bichos)
+  console.log(`   ${bichos} bichos y ${golpes} golpes en las 25 fases`);
+  assert.ok(bichos >= 75, `solo ${bichos} bichos`);
+  assert.ok(golpes <= Math.ceil(bichos / 10), `${golpes} golpes`);
   console.log(`   ${peligros} peligros en las 25 fases`);
   assert.ok(peligros > 50, 'la versión de Mundos- pone peligros');
   assert.deepEqual(mal, [], 'fases que no se pasan (vuelve a elegir semillas con tools/elegir-semillas.mjs)');

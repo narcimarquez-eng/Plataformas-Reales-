@@ -8,7 +8,7 @@
 // Si una versión de Mundos- no trae alguno, simplemente no aparece.
 import { crearMundo, crearCuerpo, situar, pasoFisica, sueloBajo, empujar, rebotar } from './fisica.js';
 import { crearPeligros, contacto, cercanos } from './peligros.js';
-import { Enemigos } from './enemigos.js';
+import { Enemigos, patrullasExtra } from './enemigos.js';
 
 const RAD = Math.PI / 180;
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
@@ -107,7 +107,8 @@ export class Partida {
     this.hoyos = crearDetectorHoyos(esc.juego && esc.juego.ruta);
     this.ayuda = !!opts.ayuda; this.seguros = []; this.tSeguro = 0;
     this.peligros = crearPeligros(E, esc); this.golpes = 0; this.pisotones = 0;
-    this.enemigos = new Enemigos(esc.elementos.filter(e => e.tipo === 'peligro' && e.props.clase === 'patrulla'), this.mundo, esc.terreno.bioma);
+    // las patrullas de Mundos- y las que añade el juego (para que haya bichos en todas las fases)
+    this.enemigos = new Enemigos(esc.elementos.filter(e => e.tipo === 'peligro' && e.props.clase === 'patrulla').concat(patrullasExtra(esc)), this.mundo, esc.terreno.bioma);
   }
   get totalMonedas() { return this.monedas.length; }
 

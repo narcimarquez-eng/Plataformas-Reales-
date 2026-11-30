@@ -188,3 +188,46 @@ export class Enemigos {
   // Los que están cerca (para no predecir con todos)
   cerca(x, z, r) { return this.bichos.some(e => e.vivo && Math.hypot(e.x - x, e.z - z) < r + e.L) || this.bolas.length > 0 || this.ondas.length > 0; }
 }
+
+// Patrullas que pone el juego, además de las de Mundos- (que en las fases fáciles no pone ninguna): en tramos llanos o
+// en rampa del recorrido, de 4–6 m (también en la cumbre, guardando la meta), lejos de los saltos (3 m), de la salida, los puntos de control y la meta (8 m),
+// de los peligros y unas de otras (12 m). Cuántas: de 3 (dificultad 0) a 10 (dificultad 1), contando las de Mundos-.
+export function patrullasExtra(esc) {
+  const j = esc.juego; if (!j || !j.ruta || !j.ruta.length) return [];
+  const R = j.ruta, d = j.dificultad == null ? 0.5 : j.dificultad;
+  const deMundos = esc.elementos.filter(e => e.tipo === 'peligro' && e.props.clase === 'patrulla');
+  const quiere = Math.round(3 + d * 7) - deMundos.length;
+  if (quiere <= 0) return [];
+  const lejosDe = [];
+  for (const sl of j.saltos || []) lejosDe.push([sl.desde, 3], [sl.hasta, 3]);
+  for (const g of j.gemas || []) { lejosDe.push([g.desde, 4]); for (const sl of g.saltos || []) lejosDe.push([sl.desde, 5], [sl.hasta, 5]); }
+  for (const e of esc.elementos) {
+    if (['inicio', 'checkpoint', 'meta', 'potenciador', 'trampolin', 'apilado', 'escalera_mano'].includes(e.tipo)) lejosDe.push([e, 8]);
+    if (e.tipo === 'peligro') lejosDe.push([e.props.clase === 'patrulla' ? e.props.a : e, 12], [e.props.clase === 'patrulla' ? e.props.b : e, 12]);
+  }
+  const libre = q => lejosDe.every(([p, r]) => Math.hypot(p.x - q.x, p.z - q.z) >= r);
+  const tramoDe = s => (j.tramos || []).find(t => s >= t.s0 && s <= t.s1);
+  // huecos: tramos de ruta con suelo, en llano o rampa (no tejados ni pasos), con todos sus puntos libres
+  const cand = [];
+  for (let i = 15; i + 10 < R.length; i++) {
+    const t = tramoDe(R[i].s); if (!t || !(t.tipo === 'llano' || t.tipo === 'rampa')) continue;
+    const largo = 4 + (hash(esc.id + ':' + i) % 3);
+    let ok = true;
+    for (let k = i; k <= i + largo && ok; k++) { const q = R[k], tk = tramoDe(q.s); ok = q.y != null && tk && (tk.tipo === 'llano' || tk.tipo === 'rampa') && libre(q); }
+    if (ok) cand.push([i, i + largo]);
+  }
+  const elegidos = [];
+  // repartidas por el recorrido: se van cogiendo huecos en orden, separados
+  const paso = Math.max(1, Math.floor(cand.length / quiere));
+  const orden = [];
+  for (let k = hash(String(esc.id)) % paso; k < cand.length; k += paso) orden.push(k);
+  for (let k = 0; k < cand.length; k++) orden.push(k);   // (y si faltan, cualquier otro hueco libre)
+  for (const k of orden) {
+    if (elegidos.length >= quiere) break;
+    const [i0, i1] = cand[k], a = R[i0], b = R[i1];
+    if (elegidos.some(e => Math.hypot(e.x - (a.x + b.x) / 2, e.z - (a.z + b.z) / 2) < 12)) continue;
+    elegidos.push({ id: 'bicho_' + elegidos.length, tipo: 'peligro', x: (a.x + b.x) / 2, z: (a.z + b.z) / 2,
+      props: { clase: 'patrulla', a: { x: a.x, y: a.y, z: a.z }, b: { x: b.x, y: b.y, z: b.z } } });
+  }
+  return elegidos;
+}

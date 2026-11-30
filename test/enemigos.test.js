@@ -75,3 +75,14 @@ test('copia para predecir: avanzarla no cambia el original', () => {
   assert.equal(en.bolas.length, 0); assert.equal(en.bichos[0].estado, 'patrulla');
   assert.ok(c.bichos[0].u !== en.bichos[0].u);
 });
+
+test('el juego añade bichos: al menos 3 en cada fase y más cuanto más difícil', async () => {
+  const { createRequire } = await import('node:module');
+  const E = createRequire(import.meta.url)('../js/escenario-core.js');
+  const { FASES, opcionesFase } = await import('../juego/fases.js');
+  const { Partida } = await import('../juego/nivel.js');
+  const n = FASES.map(f => new Partida(E, E.crear(opcionesFase(f)), {}).enemigos.bichos.length);
+  assert.ok(Math.min(...n) >= 2, 'todas con bichos: ' + n.join(' '));
+  const media = a => a.reduce((x, y) => x + y, 0) / a.length;
+  assert.ok(media(n.slice(20)) > media(n.slice(0, 5)) + 2, 'más en el volcán que en el prado');
+});

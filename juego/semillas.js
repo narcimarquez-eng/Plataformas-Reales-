@@ -6,61 +6,61 @@ export const SEMILLAS = {
       "semilla": 101,
       "recorrido": 405,
       "saltos": 27,
-      "tiempoBot": 85.4
+      "tiempoBot": 84.9
     },
     "prado-2": {
       "semilla": 102,
       "recorrido": 367,
       "saltos": 28,
-      "tiempoBot": 86.9
+      "tiempoBot": 87.1
     },
     "prado-3": {
       "semilla": 103,
       "recorrido": 335,
       "saltos": 22,
-      "tiempoBot": 52.9
+      "tiempoBot": 53.3
     },
     "prado-4": {
-      "semilla": 104,
-      "recorrido": 364,
-      "saltos": 23,
-      "tiempoBot": 53.3
+      "semilla": 1104,
+      "recorrido": 382,
+      "saltos": 25,
+      "tiempoBot": 58.5
     },
     "prado-5": {
       "semilla": 105,
       "recorrido": 402,
       "saltos": 27,
-      "tiempoBot": 59.3
+      "tiempoBot": 59.6
     },
     "otono-1": {
       "semilla": 201,
       "recorrido": 378,
       "saltos": 25,
-      "tiempoBot": 58.7
+      "tiempoBot": 59
     },
     "otono-2": {
       "semilla": 202,
       "recorrido": 422,
       "saltos": 30,
-      "tiempoBot": 67.2
+      "tiempoBot": 67.4
     },
     "otono-3": {
       "semilla": 203,
       "recorrido": 374,
       "saltos": 27,
-      "tiempoBot": 68.3
+      "tiempoBot": 68.9
     },
     "otono-4": {
       "semilla": 204,
       "recorrido": 426,
       "saltos": 30,
-      "tiempoBot": 67.4
+      "tiempoBot": 67.5
     },
     "otono-5": {
       "semilla": 205,
       "recorrido": 469,
       "saltos": 31,
-      "tiempoBot": 79.8
+      "tiempoBot": 79.3
     },
     "desierto-1": {
       "semilla": 301,
@@ -72,7 +72,7 @@ export const SEMILLAS = {
       "semilla": 302,
       "recorrido": 527,
       "saltos": 24,
-      "tiempoBot": 71.8
+      "tiempoBot": 72.4
     },
     "desierto-3": {
       "semilla": 303,
@@ -84,7 +84,7 @@ export const SEMILLAS = {
       "semilla": 304,
       "recorrido": 709,
       "saltos": 41,
-      "tiempoBot": 106.5
+      "tiempoBot": 107.3
     },
     "desierto-5": {
       "semilla": 305,
@@ -93,58 +93,58 @@ export const SEMILLAS = {
       "tiempoBot": 112.2
     },
     "nieve-1": {
-      "semilla": 401,
-      "recorrido": 769,
-      "saltos": 46,
-      "tiempoBot": 111.6
+      "semilla": 2401,
+      "recorrido": 753,
+      "saltos": 37,
+      "tiempoBot": 104.9
     },
     "nieve-2": {
       "semilla": 402,
       "recorrido": 797,
       "saltos": 51,
-      "tiempoBot": 120.8
+      "tiempoBot": 122.3
     },
     "nieve-3": {
       "semilla": 403,
       "recorrido": 641,
       "saltos": 42,
-      "tiempoBot": 94.5
+      "tiempoBot": 94.7
     },
     "nieve-4": {
       "semilla": 404,
       "recorrido": 728,
       "saltos": 49,
-      "tiempoBot": 108.5
+      "tiempoBot": 108.8
     },
     "nieve-5": {
       "semilla": 405,
       "recorrido": 667,
       "saltos": 47,
-      "tiempoBot": 112.7
+      "tiempoBot": 112.1
     },
     "volcan-1": {
       "semilla": 501,
       "recorrido": 677,
       "saltos": 41,
-      "tiempoBot": 115.7
+      "tiempoBot": 116.2
     },
     "volcan-2": {
       "semilla": 502,
       "recorrido": 642,
       "saltos": 52,
-      "tiempoBot": 110.6
+      "tiempoBot": 111.3
     },
     "volcan-3": {
       "semilla": 503,
       "recorrido": 866,
       "saltos": 58,
-      "tiempoBot": 138.1
+      "tiempoBot": 139.9
     },
     "volcan-4": {
       "semilla": 504,
       "recorrido": 808,
       "saltos": 58,
-      "tiempoBot": 134.6
+      "tiempoBot": 134.1
     },
     "volcan-5": {
       "semilla": 505,

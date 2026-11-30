@@ -51,7 +51,8 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   habilidad) y la cumbre (meseta ancha, pico estrecho o mirador con vallas). En las 25 fases hay 15 finales y 9
   comienzos distintos ([capturas](docs/capturas/)).
 - **Enemigos con habilidades** (`juego/enemigos.js`, modelos hechos con Blender en `enemigos/`): Mundos- dice dónde
-  patrullan y el juego decide qué bicho es y cómo se porta. Cada mundo estrena el suyo y en los de después salen
+  patrullan y el juego decide qué bicho es y cómo se porta; además el juego pone los suyos en los tramos llanos (lejos de
+  los saltos), de 3 en las primeras fases a 9 en las últimas. Cada mundo estrena el suyo y en los de después salen
   también los de antes: el **escarabajo cornudo** (Prado) rasca el suelo y embiste si te ve delante; el **erizo**
   (Otoño) se hace una bola de púas si te acercas; el **escorpión** (Desierto) levanta la cola y pica delante; el
   **pingüino** (Nieve) tira bolas de nieve adonde vas (solo desequilibran); el **gólem de magma** (Volcán) golpea el
