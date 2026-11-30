@@ -104,6 +104,20 @@ export function planDeRuta(juego, mundo, opts = {}) {
     }
     // acceso a la primera casa del pueblo: por rampa o escalera de piedra se sube andando; por escalera de mano,
     // andando hacia la fachada (se agarra y trepa sola mientras se empuja hacia ella)
+    // pruebas: tramo que se cruza andando (disco, pasarela, rampa…), punto a punto; los riesgos los esquiva _esquivar
+    if (sl.tipo === 'andar') {
+      const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1, n = Math.max(1, Math.round(l / 2));
+      for (let k = 0; k <= n; k++) P.push({ x: sl.desde.x + dx * k / n, z: sl.desde.z + dz * k / n, y: sl.desde.y + (sl.hasta.y - sl.desde.y) * k / n, tipo: 'eje' });
+      return;
+    }
+    // saltar un obstáculo en mitad de una plataforma (cajas en una cinta): carrerilla corta, salto y caer al otro lado
+    if (sl.tipo === 'obstaculo') {
+      const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1, dir = { x: dx / l, z: dz / l };
+      P.push({ x: sl.desde.x - dir.x * 1.2, z: sl.desde.z - dir.z * 1.2, y: sl.desde.y, tipo: 'carrera', espera: null });
+      P.push({ x: sl.desde.x, z: sl.desde.z, y: sl.desde.y, tipo: 'salto', salto: sl, dir, caer: { x: sl.hasta.x + dir.x * 0.6, z: sl.hasta.z + dir.z * 0.6 }, plataforma: null });
+      P.push({ x: sl.hasta.x + dir.x * 0.6, z: sl.hasta.z + dir.z * 0.6, y: sl.hasta.y, tipo: 'caer' });
+      return;
+    }
     // piezas apiladas (cajas, barriles, carro, porche, pozo…): se sube trepando, de pieza en pieza, sin carrerilla
     if (sl.tipo === 'apilado') {
       const pH = plataformaDe(mundo, sl.hasta, 0), caer = pH ? { x: pH.x, z: pH.z } : sl.hasta;
@@ -140,16 +154,25 @@ export function planDeRuta(juego, mundo, opts = {}) {
     let l = Math.hypot(dir.x, dir.z);
     if (l < 0.01) { dir.x = dirSiNo.x; dir.z = dirSiNo.z; l = 1; }
     dir.x /= l; dir.z /= l;
+    // plataformas largas (más de 2,5 m del borde al centro): se apunta un poco dentro del borde, no al centro
+    if (pHasta && Math.hypot(pHasta.x - sl.hasta.x, pHasta.z - sl.hasta.z) > 2.5) caer = { x: sl.hasta.x + dir.x * 0.9, z: sl.hasta.z + dir.z * 0.9 };
     // al terreno: siguiendo el salto, 1,4 m dentro de la orilla
     if (!caer) caer = { x: sl.hasta.x + dir.x * 1.4, z: sl.hasta.z + dir.z * 1.4 };
     // despegue: en el borde de la plataforma (o el que da Mundos- si sale del terreno); a la tirolina, junto al poste
     let desde = { x: sl.desde.x, z: sl.desde.z };
     if (sl.tipo === 'tirolina') desde = { x: sl.desde.x - dir.x * 0.7, z: sl.desde.z - dir.z * 0.7 };
-    else if (pDesde) { const r = Math.min(pDesde.p.ancho, pDesde.p.fondo) / 2 - 0.3; desde = { x: pDesde.x + dir.x * r, z: pDesde.z + dir.z * r }; }
+    // (desde el borde de la plataforma en la dirección del salto: su medida en esa dirección, no la más corta)
+    let rDesde = 0;
+    if (pDesde && sl.tipo !== 'tirolina') {
+      const q = pDesde.p, lx = dir.x * q.c - dir.z * q.s, lz = dir.x * q.s + dir.z * q.c, a = q.ancho / 2, b = q.fondo / 2;
+      rDesde = (q.forma === 'elipse' ? 1 / Math.hypot(lx / a, lz / b) : Math.min(Math.abs(lx) > 1e-6 ? a / Math.abs(lx) : 1e9, Math.abs(lz) > 1e-6 ? b / Math.abs(lz) : 1e9)) - 0.3;
+      desde = { x: pDesde.x + dir.x * rDesde, z: pDesde.z + dir.z * rDesde };
+    }
     const atras = sl.distancia > 0.5 && sl.tipo !== 'muro' ? 3 : 1.5;
-    const carrera = pDesde ? { x: pDesde.x - dir.x * 0.6, z: pDesde.z - dir.z * 0.6 } : { x: desde.x - dir.x * atras, z: desde.z - dir.z * atras };
+    const carrera = pDesde ? (rDesde > 2.2 ? { x: desde.x - dir.x * Math.min(3, 2 * rDesde - 0.6), z: desde.z - dir.z * Math.min(3, 2 * rDesde - 0.6) } : { x: pDesde.x - dir.x * 0.6, z: pDesde.z - dir.z * 0.6 })
+      : { x: desde.x - dir.x * atras, z: desde.z - dir.z * atras };
     const plat = pHasta ? pHasta.p : null;
-    P.push(pega({ x: carrera.x, z: carrera.z, y: sl.desde.y, tipo: 'carrera', espera: sl.periodo ? sl : null }, pDesde));
+    P.push(pega({ x: carrera.x, z: carrera.z, y: sl.desde.y, tipo: 'carrera', espera: sl.periodo || sl.listo ? sl : null }, pDesde));
     P.push(pega({ x: desde.x, z: desde.z, y: sl.desde.y, tipo: 'salto', salto: sl, dir, caer: pega({ x: caer.x, z: caer.z }, pHasta), plataforma: plat }, pDesde));
     P.push(pega({ x: caer.x, z: caer.z, y: sl.hasta.y, tipo: 'caer' }, pHasta));
   };
@@ -199,14 +222,21 @@ export class Bot {
   }
   // Lanzado por un trampolín o un géiser: el salto que toca es el siguiente con «impulso»
   _rebote() {
-    for (let k = this.i; k < Math.min(this.plan.length, this.i + 6); k++) {
+    // (el que sale del trampolín en el que acaba de rebotar: el de despegue más cercano, no el primero)
+    let mejor = null, md = Infinity, km = -1;
+    for (let k = this.i; k < Math.min(this.plan.length, this.i + 9); k++) {
       const q = this.plan[k];
-      if (q.tipo === 'salto' && q.salto.impulso) { if (this.enSalto !== q) { this.enSalto = q; this.i = k; this.tSalto = 0; } return true; }
+      if (q.tipo !== 'salto' || !q.salto.impulso) continue;
+      const d = Math.hypot(q.salto.desde.x - this.cuerpoPos.x, q.salto.desde.z - this.cuerpoPos.z);
+      if (d < md) { md = d; mejor = q; km = k; }
     }
-    return false;
+    if (!mejor) return false;
+    if (this.enSalto !== mejor) { this.enSalto = mejor; this.i = km; this.tSalto = 0; }
+    return true;
   }
   // ¿Es buen momento para salir hacia un salto a una plataforma que se mueve? (llegar cuando está más cerca)
   _momento(sl) {
+    if (sl.listo) return sl.listo(this.mundo.t);   // (pruebas: el salto dice cuándo es buen momento)
     const adelanto = 0.95, d = ((this.mundo.t + adelanto - sl.momento) % sl.periodo + sl.periodo) % sl.periodo;
     return d < 0.22 || d > sl.periodo - 0.22;
   }
@@ -229,13 +259,13 @@ export class Bot {
   // (aceleración, gravedad, suelo) 1,5 s y mira dónde estará cada peligro en cada instante (estadoPeligro es una
   // función del tiempo). Los pisotones no cuentan como choque.
   // (evitarCaida: andar por un cortado también cuenta como choque; para los quiebros)
-  _choque(c, ux, uz, saltar, lista, pisarVale = true, evitarCaida = false) {
+  _choque(c, ux, uz, saltar, lista, pisarVale = true, evitarCaida = false, vel = 1) {
     const DT = 0.04, H = 1.5, t0 = this.mundo.t;
     // los enemigos reaccionan al jugador: se copia su estado y se simula a la vez
     const en = this._hayEnemigos(c) ? this.enemigos.clonar() : null;
     let x = c.pos.x, z = c.pos.z, y = c.pos.y, vx = c.vel.x, vz = c.vel.z, vy = saltar ? A.V_SALTO : 0, aire = saltar;
     for (let t = DT; t <= H; t += DT) {
-      const acel = (aire ? A.ACEL_AIRE : A.ACEL_SUELO) * DT, ox = ux * A.VEL_MAX - vx, oz = uz * A.VEL_MAX - vz, ol = Math.hypot(ox, oz);
+      const acel = (aire ? A.ACEL_AIRE : A.ACEL_SUELO) * DT, ox = ux * A.VEL_MAX * vel - vx, oz = uz * A.VEL_MAX * vel - vz, ol = Math.hypot(ox, oz);
       if (ol > acel) { vx += ox / ol * acel; vz += oz / ol * acel; } else { vx += ox; vz += oz; }
       // contra un muro (suelo más alto que un peldaño) se para, como el cuerpo de verdad
       const nx = x + vx * DT, nz = z + vz * DT;
@@ -299,7 +329,7 @@ export class Bot {
     const ux = e.x / l, uz = e.z / l, ch = this._choque(c, ux, uz, false, lista);
     if (!ch) return e;
     // se saltan los bichos, las rocas y los pinchos (bajos); el fuego (alto) y el péndulo se esperan
-    const saltable = ch.pz.clase === 'enemigo' || ch.pz.clase === 'rodante' || ch.pz.clase === 'pinchos';
+    const saltable = ch.pz.clase === 'enemigo' || ch.pz.clase === 'rodante' || ch.pz.clase === 'pinchos' || ch.pz.clase === 'barra';
     if (saltable && ch.t < 0.45 && !this._choque(c, ux, uz, true, lista)) {
       let lejos = Math.min(7, Math.max(3.5, Math.hypot(c.vel.x, c.vel.z) * ch.t + 3)), tope = false;
       // sin pasar del despegue del próximo salto del recorrido
@@ -312,14 +342,26 @@ export class Bot {
     }
     // (rodear no sirve con el péndulo: barre el camino de lado a lado)
     // (ni en un paso estrecho: de lado a lado es el peligro, y a los lados, el vacío o la pared)
-    for (const ang of ch.pz.clase === 'pendulo' || (ch.pz.p && ch.pz.p.paso) ? [] : [0.45, -0.45, 0.8, -0.8]) {
+    // (con un muro que se mueve, también de lado, siguiendo el hueco)
+    for (const ang of ch.pz.clase === 'pendulo' || (ch.pz.p && ch.pz.p.paso) ? [] : ch.pz.clase === 'muro' ? [0.45, -0.45, 0.8, -0.8, 1.25, -1.25, 1.57, -1.57] : [0.45, -0.45, 0.8, -0.8]) {
       const ca = Math.cos(ang), sa = Math.sin(ang), rx = ux * ca - uz * sa, rz = ux * sa + uz * ca;
       if (!this._choque(c, rx, rz, false, lista, true, true)) return { ...e, x: rx * l, z: rz * l };
     }
-    if ((ch.pz.clase === 'enemigo' || ch.pz.clase === 'rodante') && ch.t >= 0.45) return e;
+    // lo que se salta (bichos, rocas, brazos, pinchos): seguir hasta tenerlo cerca, y entonces saltar
+    if (saltable && ch.t >= 0.45) return e;
     // esperar, pero cerca: mientras el choque quede lejos, se acerca despacio (desde lejos no daría tiempo a cruzar
     // en el hueco); ya cerca, frena y espera su momento
-    if (ch.t > 0.6) return { x: ux * 0.35, z: uz * 0.35, salto: false, saltoPulsado: false };
+    // (lejos todavía: se acerca a buen paso; si hay que pararse, desde 0,6 s antes da tiempo)
+    if (ch.t > 0.6) { if (ch.t > 1.0) return e; const lento = this._choque(c, ux, uz, false, lista, true, false, 0.35); if (!lento || lento.t > 0.8) { this.esperaPeligro = 3; return { x: ux * 0.35, z: uz * 0.35, salto: false, saltoPulsado: false }; } }
+    // ¿y quedarse aquí es seguro? (un pistón o una pared que viene hasta donde espera): si no, atrás
+    this.esperaPeligro = 3;   // (esperando a propósito: no es estar bloqueado contra un escalón)
+    const quieto = this._choque(c, 0, 0, false, lista);
+    if (quieto && quieto.pz && quieto.t < 1.3) {
+      // apartarse hacia delante o hacia atrás: hacia donde no le dé (o le dé más tarde)
+      const t = (sx) => { const q = this._choque(c, ux * sx, uz * sx, false, lista, true, true, 0.6); return q ? q.t : 9; };
+      const sx = t(1) >= t(-1) ? 1 : -1;
+      return { x: ux * sx * 0.6, z: uz * sx * 0.6, salto: false, saltoPulsado: false };
+    }
     const vh = Math.hypot(c.vel.x, c.vel.z);
     return { x: vh > 0.5 ? -c.vel.x / vh : 0, z: vh > 0.5 ? -c.vel.z / vh : 0, salto: false, saltoPulsado: false };
   }
@@ -327,7 +369,12 @@ export class Bot {
     const P = this.plan, nada = { x: 0, z: 0, salto: false, saltoPulsado: false };
     if (c.modo === 'tirolina') return nada;                       // colgado del cable: dejarse llevar
     if (c.modo === 'escalera') { const q = donde(P[this.i] || P[P.length - 1]), dx = q.x - c.pos.x, dz = q.z - c.pos.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l, salto: false, saltoPulsado: false }; }   // trepando: hacia arriba
-    if (c.modo === 'aire' && c.salto === 'rebote') this._rebote();   // lanzado por un trampolín o un géiser
+    this.cuerpoPos = c.pos;
+    // (el salto que toca se elige al rebotar, una vez: en el aire ya no cambia)
+    // (un rebote nuevo: la velocidad vertical pega un salto hacia arriba)
+    const reboteNuevo = c.vel.y - (this.vyAnt == null ? c.vel.y : this.vyAnt) > 4;
+    this.vyAnt = c.vel.y;
+    if (c.modo === 'aire' && c.salto === 'rebote') { if (!this.enRebote || reboteNuevo) { this.enRebote = true; this._rebote(); } } else this.enRebote = false;   // lanzado por un trampolín o un géiser
     if (this.enSalto) {
       // en el aire: hacia el punto de caída (que va con la plataforma, si se mueve), frenando al llegar encima
       this.tSalto += dt;
@@ -371,6 +418,8 @@ export class Bot {
       // ¿ha llegado al borde (o lo ha pasado)? salta
       const rel = (c.pos.x - q.x) * p.dir.x + (c.pos.z - q.z) * p.dir.z;
       const cerca = sl.distancia === 0 ? d2(q, c.pos) < 0.9 : rel > -0.35;
+      // (pruebas: si el salto tiene su momento y no lo es, espera quieto en el borde)
+      if (cerca && c.enSuelo && sl.listo && !sl.listo(this.mundo.t)) return nada;
       if (cerca || (!c.enSuelo && c.modo !== 'nado')) {
         this.enSalto = p; this.tSalto = 0;
         // los que piden salto largo, corriendo y agachado
@@ -382,6 +431,7 @@ export class Bot {
     const vel = p.tipo === 'salto' && p.salto.distancia === 0 ? 0.7 : 1;
     // si choca con un desnivel (empuja y no avanza), salta, como haría cualquiera (nadando: brazada)
     this.tBloqueo = (c.enSuelo || c.modo === 'nado') && Math.hypot(c.vel.x, c.vel.z) < (c.modo === 'nado' ? 0.6 : 1) ? (this.tBloqueo || 0) + dt : 0;
+    if (this.esperaPeligro > 0) { this.esperaPeligro--; this.tBloqueo = 0; }
     if (this.tBloqueo > 0.3 && !p.agachar) { this.tBloqueo = 0; return { x: dx / l, z: dz / l, salto: true, saltoPulsado: true }; }
     return { x: dx / l * vel, z: dz / l * vel, salto: false, saltoPulsado: false, agachar: !!p.agachar };
   }

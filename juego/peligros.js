@@ -62,6 +62,23 @@ export function contacto(pz, e, pos, vy) {
     if (pz.clase === 'pendulo') { const lado = Math.sign(dx * p.plano[0] + dz * p.plano[2]) || 1; dx = p.plano[0] * lado; dz = p.plano[2] * lado; }
     return { tipo: 'golpe', dx, dz };
   }
+  // brazo que gira (pruebas): una barra desde el centro, a la altura e.y
+  if (pz.clase === 'barra') {
+    if (pos.y > e.y + p.radio || pos.y + A.ALTO < e.y - p.radio) return null;
+    const ux = Math.cos(e.giro), uz = Math.sin(e.giro), dx = pos.x - e.x, dz = pos.z - e.z, a = dx * ux + dz * uz;
+    if (a < 0 || a > p.largo) return null;
+    const lado = dx * -uz + dz * ux;
+    if (Math.abs(lado) > p.radio + A.RADIO) return null;
+    const s = p.sentido || 1;   // empuja hacia donde va el brazo
+    return { tipo: 'golpe', dx: -uz * s, dz: ux * s, fuerza: 8, sube: 6 };
+  }
+  // muro o bloque que se mueve (pistones, paredes del laberinto): caja girada «rot», de e.y a e.y + alto
+  if (pz.clase === 'muro') {
+    if (pos.y > e.y + p.alto || pos.y + A.ALTO < e.y) return null;
+    const c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0), dx = pos.x - e.x, dz = pos.z - e.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    if (Math.abs(lx) > p.ancho / 2 + A.RADIO || Math.abs(lz) > p.fondo / 2 + A.RADIO) return null;
+    return { tipo: 'golpe', dx: p.empuje.x, dz: p.empuje.z, fuerza: Math.hypot(p.empuje.x, p.empuje.z), sube: 4 };
+  }
   if (!e.activo) return null;
   if (pz.clase === 'pinchos') {
     if (pos.y > e.y + (p.alto || 0.6) - 0.05) return null;

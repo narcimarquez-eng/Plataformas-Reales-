@@ -9,6 +9,7 @@
 import { crearMundo, crearCuerpo, situar, pasoFisica, sueloBajo, empujar, rebotar } from './fisica.js';
 import { crearPeligros, contacto, cercanos } from './peligros.js';
 import { Enemigos, patrullasExtra } from './enemigos.js';
+import { montarPruebas, laboratorio, tocarPuertas } from './pruebas.js';
 
 const RAD = Math.PI / 180;
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
@@ -31,10 +32,11 @@ function solidoPlataforma(E, esc, el) {
 }
 
 // Mundo de colisión de un escenario (E = Escenario de Mundos-)
-export function mundoDeEscenario(E, esc) {
+// extra: { plataformas, aguas } que se añaden (las pruebas del circuito)
+export function mundoDeEscenario(E, esc, extra = {}) {
   const els = esc.elementos, base = el => E.alturaEn(esc, el.x, el.z) + (el.y || 0);
   const de = t => els.filter(e => e.tipo === t);
-  const plataformas = de('plataforma').map(e => solidoPlataforma(E, esc, e));
+  const plataformas = de('plataforma').map(e => solidoPlataforma(E, esc, e)).concat(extra.plataformas || []);
   // trampolines: un disco que rebota
   for (const e of de('trampolin')) {
     const p = e.props, r = num(p.radio, num(p.ancho, 2) / 2), alto = num(p.alto, 0.6);
@@ -58,7 +60,7 @@ export function mundoDeEscenario(E, esc) {
     altura: (x, z) => E.alturaEn(esc, x, z),
     limite: esc.terreno.tam / 2,
     plataformas,
-    aguas: de('agua').map(e => {
+    aguas: (extra.aguas || []).concat(de('agua').map(e => {
       const p = e.props, rot = (e.rotY || 0) * RAD, v = num(p.corriente, 0) * 1.2;
       return {
         id: e.id, x: e.x, z: e.z, rot, ancho: p.ancho, largo: p.largo, nivel: base(e),
@@ -66,7 +68,7 @@ export function mundoDeEscenario(E, esc) {
         // la corriente va hacia −z local del rectángulo (como se mueve la textura del agua)
         corriente: v ? [-Math.sin(rot) * v, -Math.cos(rot) * v] : null
       };
-    }),
+    })),
     zonas: de('zona_deslizar').map(e => Object.assign(rect(e), { superficie: e.props.superficie || 'hielo' })),
     vientos: de('viento').map(e => {
       const d = e.props.direccion || [0, 1, 0], l = Math.hypot(d[0], d[1], d[2]) || 1;
@@ -87,7 +89,22 @@ export class Partida {
     this.E = E; this.esc = esc; this.alEvento = opts.alEvento || (() => {});
     // las del mundo (el juego las pasa); si no, las que dice el nivel (Mundos- las guarda en esc.juego.habilidades)
     this.habilidades = opts.habilidades || (esc.juego && esc.juego.habilidades) || ['salto_largo'];
-    this.mundo = mundoDeEscenario(E, esc);
+    // circuito de pruebas: los platós de Mundos- (esc.juego.pruebas) o, para probar, los del laboratorio
+    //   opts.laboratorio = { n, nombres: [...], dificultad }
+    let extra = {}, lab = null;
+    const platos = (esc.juego && esc.juego.pruebas) || null;
+    if (opts.laboratorio) {
+      const ini = esc.elementos.find(e => e.tipo === 'inicio') || { x: 0, z: 0, rotY: 0 };
+      // (por encima del terreno y de todo lo que haya: casas, plataformas…)
+      const solidos = ((esc.juego && esc.juego.solidos) || []).concat(esc.elementos.filter(e => e.tipo === 'plataforma').map(e => ({ x: e.x, z: e.z, ancho: e.props.ancho || 3, fondo: e.props.fondo || 3, arriba: E.alturaEn(esc, e.x, e.z) + (e.y || 0) + (e.props.grosor || 1) })));
+      const alto = (x, z) => solidos.reduce((h, q) => Math.hypot(q.x - x, q.z - z) < Math.hypot(q.ancho || 3, q.fondo || 3) / 2 + 1 ? Math.max(h, q.arriba || h) : h, E.alturaEn(esc, x, z));
+      lab = laboratorio(alto, ini, (ini.rotY || 0) * RAD, opts.laboratorio.n || (opts.laboratorio.nombres || [1]).length, opts.laboratorio);
+    }
+    const d = opts.laboratorio && opts.laboratorio.dificultad != null ? opts.laboratorio.dificultad : (esc.juego && esc.juego.dificultad) || 0.5;
+    this.pruebas = lab || platos ? montarPruebas(lab ? lab.platos : platos, d, (esc.terreno.gen && esc.terreno.gen.semilla) || 1, opts.laboratorio && opts.laboratorio.nombres) : [];
+    if (this.pruebas.length) extra = { plataformas: this.pruebas.flatMap(p => p.plataformas).concat(lab ? lab.plataformas : []), aguas: lab ? lab.aguas : [] };
+    this.lab = lab;
+    this.mundo = mundoDeEscenario(E, esc, extra);
     const els = esc.elementos, alto = e => E.alturaEn(esc, e.x, e.z) + (e.y || 0);
     const inicio = els.find(e => e.tipo === 'inicio') || { x: 0, z: 0, rotY: 0 };
     this.inicio = { x: inicio.x, z: inicio.z, rumbo: (inicio.rotY || 0) * RAD, orden: 0 };
@@ -101,12 +118,31 @@ export class Partida {
     this.potenciadores = els.filter(e => e.tipo === 'potenciador').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + 1, tipo: e.props.tipo || 'velocidad', duracion: num(e.props.duracion, 12), tVuelve: 0 }));
     this.cuerpo = crearCuerpo(0, 0, 0, this.inicio.rumbo, this.habilidades);
     situar(this.cuerpo, this.mundo, this.inicio.x, this.inicio.z, this.inicio.rumbo);
+    if (lab) {   // laboratorio: se empieza en el primer andén y la meta está en el último
+      this.inicio = { x: lab.inicio.x, z: lab.inicio.z, rumbo: lab.inicio.rumbo, orden: 0, y: lab.y };
+      this.meta = { id: 'lab:meta', x: lab.meta.x, z: lab.meta.z, y: lab.y, radio: 3 };
+      this.controles = [];
+      situar(this.cuerpo, this.mundo, this.inicio.x, this.inicio.z, this.inicio.rumbo, lab.y);
+    }
     this.reaparicion = this.inicio;
+    this.prueba = null;
+    // el recorrido para el bot: el de Mundos-, o en el laboratorio una recta por andenes y platós con los caminos de
+    // cada prueba como saltos
+    this.juego = esc.juego;
+    if (lab) {
+      const ruta = [];
+      for (let k = 0; k <= Math.floor(lab.total); k++) {
+        const x = lab.inicio.x - lab.tx * 2 + lab.tx * k, z = lab.inicio.z - lab.tz * 2 + lab.tz * k;
+        const enEstanque = lab.platos.some(pl => Math.abs((x - pl.x) * pl.tx + (z - pl.z) * pl.tz) < pl.largo / 2 - 0.2);
+        ruta.push({ s: k, x, z, y: enEstanque ? null : lab.y, tx: lab.tx, tz: lab.tz });
+      }
+      this.juego = { ruta, saltos: this.pruebas.flatMap(p => p.camino), tramos: [], gemas: [], dificultad: d };
+    }
     this.tiempo = 0; this.caidas = 0; this.terminada = false; this.cogidas = 0; this.gemasCogidas = 0;
     this.empezada = false;
     this.hoyos = crearDetectorHoyos(esc.juego && esc.juego.ruta);
     this.ayuda = !!opts.ayuda; this.seguros = []; this.tSeguro = 0;
-    this.peligros = crearPeligros(E, esc); this.golpes = 0; this.pisotones = 0;
+    this.peligros = crearPeligros(E, esc).concat(this.pruebas.flatMap(p => p.riesgos || [])); this.golpes = 0; this.pisotones = 0;
     // las patrullas de Mundos- y las que añade el juego (para que haya bichos en todas las fases)
     this.enemigos = new Enemigos(esc.elementos.filter(e => e.tipo === 'peligro' && e.props.clase === 'patrulla').concat(patrullasExtra(esc)), this.mundo, esc.terreno.bioma);
   }
@@ -117,6 +153,7 @@ export class Partida {
     if (this.terminada) return [];
     if (!this.empezada && (Math.hypot(entrada.x || 0, entrada.z || 0) > 0.05 || entrada.saltoPulsado)) this.empezada = true;
     if (this.empezada) this.tiempo += dt;
+    this.mundo.jugador = this.cuerpo.pos;
     this.mundo.actualizar(dt);
     const c = this.cuerpo, ev = pasoFisica(c, entrada, this.mundo, dt);
     // una caída larga que va a acabar en el suelo de la ruta (el fondo de una chimenea, el pie de un muro) no es caer
@@ -160,6 +197,7 @@ export class Partida {
       }
     }
     if (c.tGolpe > 0) c.tGolpe -= dt;
+    if (this.pruebas.length) this._pruebas(c);
     if (this.enemigos.bichos.length) this._enemigos(c, dt);
     if (this.peligros.length && this._peligros(c, dt)) return ev;
     if (this.ayuda) this._apuntarSeguro(c, dt);
@@ -172,6 +210,26 @@ export class Partida {
   }
 
   // Peligros: empujón, rebote (y el enemigo se va) o vuelta al último punto de control. true si ha habido caída.
+  // Pruebas: cuál se está haciendo (al pisar su salida: allí se reaparece si se cae), cuándo se termina y las
+  // puertas de pega (echan hacia atrás)
+  _pruebas(c) {
+    for (const pr of this.pruebas) {
+      const s = pr.plato.salida, l = pr.plato.llegada;
+      if (this.prueba !== pr && c.enSuelo && Math.hypot(c.pos.x - s.x, c.pos.z - s.z) < 2.5 && Math.abs(c.pos.y - s.y) < 1.5 && !pr.hecha) {
+        this.prueba = pr; pr.t0 = this.tiempo;
+        this.reaparicion = { x: s.x, z: s.z, y: s.y, rumbo: Math.atan2(pr.plato.tx, pr.plato.tz), orden: this.reaparicion.orden || 0 };
+        this.alEvento('prueba', pr);
+      }
+      // superada: de pie más allá del final del estanque (a lo largo) y cerca de su eje
+      const u = (c.pos.x - pr.plato.x) * pr.plato.tx + (c.pos.z - pr.plato.z) * pr.plato.tz, v = -(c.pos.x - pr.plato.x) * pr.plato.tz + (c.pos.z - pr.plato.z) * pr.plato.tx;
+      if (this.prueba === pr && !pr.hecha && c.enSuelo && u > pr.plato.largo / 2 - 0.3 && u < pr.plato.largo / 2 + 8 && Math.abs(v) < pr.plato.ancho / 2 + 2 && Math.abs(c.pos.y - l.y) < 4.5) {
+        pr.hecha = true; pr.tiempo = this.tiempo - pr.t0;
+        this.alEvento('prueba_hecha', pr);
+      }
+    }
+    const t = tocarPuertas(this.pruebas, c);
+    if (t && !(c.tGolpe > 0)) { empujar(c, t.dx, t.dz, 6, 5); this.alEvento('puerta', t.puerta); }
+  }
   // Enemigos: se mueven y atacan; caerles encima los quita (y rebota), si no empujan
   _enemigos(c, dt) {
     const en = this.enemigos;
@@ -228,7 +286,7 @@ export class Partida {
       r = { x: q.x, z: q.z, rumbo: q.rumbo, orden: this.reaparicion.orden };
       this.seguros = [q];
     }
-    situar(this.cuerpo, this.mundo, r.x, r.z, r.rumbo);
+    situar(this.cuerpo, this.mundo, r.x, r.z, r.rumbo, r.y);
     this.cuerpo.poten = {}; this.cuerpo.tGolpe = 1;
     this.alEvento('reaparece', { tipo, punto: r });
   }

@@ -38,6 +38,15 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **5 mundos × 5 fases**: Prado, Otoño, Desierto, Nieve y Volcán. Cada fase es una semilla fija del generador con
   el bioma del mundo y una dificultad que sube poco a poco de 0 (la primera del Prado: 200 m y 13 saltos) a 1 (la
   última del Volcán: 600 m y casi 60 saltos).
+- **Circuito de pruebas** (`juego/pruebas.js`, en marcha): 12 pruebas originales de cuatro familias, cada una en un
+  «plató» (estanque entre una plataforma de salida y otra de llegada), con cartel, cronómetro y, si caes, vuelta al
+  principio de esa prueba. Agua y equilibrio: *piedras traidoras* (algunas se hunden), *troncos locos* (giran y
+  arrastran), *setas saltarinas*, *balancines*. Cosas que te tiran: *brazo barredor*, *sacos colgantes*, *bolas cuesta
+  abajo*, *pistones*. Puertas y laberintos: *muro de puertas* (una buena por muro), *laberinto móvil*. Ritmo y
+  velocidad: *cintas en contra*, *plataformas al ritmo* (una ola que se enciende y se apaga). La dificultad cambia
+  medidas, velocidades y trampas, y el bot las pasa todas ([capturas](docs/capturas/pruebas.jpg)). Para probarlas
+  ya: `?fase=prado-2&laboratorio=todas&dif=0.5` (o `laboratorio=piedras,setas`), que las monta flotando delante de la
+  salida. En las fases, cuando Mundos- reserve los platós (encargo en marcha).
 - **Formas de nivel** ([vistas aéreas](docs/capturas/formas-de-nivel.jpg)): según la semilla, la ruta va por una cresta,
   en zigzag por una ladera, por un valle, alrededor de un lago, en terrazas o en espiral alrededor de una montaña (en
   las 25 fases salen las seis). El pueblo, junto a la salida; la primera casa se sube de muchas maneras: rampa,
@@ -122,6 +131,7 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 | `juego/fantasma.js` | Graba la partida del récord y la reproduce (el «fantasma»). |
 | `juego/musica.js`, `juego/efectos.js` | Música de cada mundo compuesta al momento; polvo, destellos y confeti. |
 | `juego/enemigos.js`, `juego/dibujo-enemigos.js`, `enemigos/` | Enemigos: comportamiento (sin three.js) y dibujo con sus modelos y animaciones. |
+| `juego/pruebas.js`, `juego/dibujo-pruebas.js` | Circuito de pruebas: montaje de cada prueba en su plató (física, riesgos, camino del bot) y su dibujo. |
 | `juego/peligros.js` | Choque con los peligros y enemigos (su posición la da `Escenario.estadoPeligro`). |
 | `juego/guia.js`, `juego/ayuda.js` | Flecha del camino; «ver cómo se pasa» (el bot juega el tramo y se graba como fantasma). |
 | `juego/pantalla.js`, `sw.js`, `manifest.webmanifest` | Pantalla completa y horizontal; caché de archivos; instalar como aplicación. |

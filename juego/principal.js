@@ -16,6 +16,8 @@ import { Musica } from './musica.js';
 import { Efectos } from './efectos.js';
 import { Guia } from './guia.js';
 import { DibujoEnemigos } from './dibujo-enemigos.js';
+import { DibujoPruebas } from './dibujo-pruebas.js';
+import { NOMBRES_PRUEBA } from './pruebas.js';
 import { demostracion } from './ayuda.js';
 import { puedePantallaCompleta, enPantallaCompleta, comoApp, esIOS, ponerPantallaCompleta, alCambiarPantalla } from './pantalla.js';
 import { MUNDOS, FASES, NOMBRES, faseAleatoria, semillaAlAzar, nombreDificultad, fasePorId, opcionesFase, tiempoOro, leerProgreso, guardarProgreso, apuntarResultado, abierta, estrellasMundo, gemasMundo, leerFantasma, guardarFantasma, totales, personajeAbierto, textoRequisito } from './fases.js';
@@ -89,6 +91,9 @@ let personajes = [], datosFantasma = null, grabador = null, guia = null;
 const ambiente = new Ambiente(scene, Q.escena === 'baja');
 const efectos = new Efectos(scene, Q.escena === 'baja');
 const dibujoEnemigos = new DibujoEnemigos(scene, loader, Q.escena === 'baja');
+const dibujoPruebas = new DibujoPruebas(scene, Q.escena === 'baja');
+// laboratorio de pruebas: ?laboratorio=todas (o nombres separados por comas)&dif=0.5
+const labNombres = params.get('laboratorio') ? (params.get('laboratorio') === 'todas' ? NOMBRES_PRUEBA : params.get('laboratorio').split(',')) : null;
 
 // --- Estado ---
 let estado = 'carga';          // carga | menu | jugando | pausa | fin
@@ -290,7 +295,9 @@ async function empezarFase(f) {
   jugar();
 }
 function nuevaPartida() {
-  const p = new Partida(E, esc, { alEvento, habilidades: fase.mundo.habilidades, ayuda: ajustes.ayuda });
+  const p = new Partida(E, esc, { alEvento, habilidades: fase.mundo.habilidades, ayuda: ajustes.ayuda,
+    laboratorio: labNombres ? { nombres: labNombres, dificultad: +(params.get('dif') || fase.dificultad || 0.5) } : null });
+  dibujoPruebas.poner(p);
   demo = null; caidasTramo = 0; guiaFantasma.visible = false; $('btn-ver').hidden = true;
   // los bichos los dibuja el juego (con sus modelos y animaciones): fuera el dibujo sencillo de Mundos-
   for (const el of esc.elementos) if (el.tipo === 'peligro' && el.props.clase === 'patrulla') { const o = escena.objetos.get(el.id); if (o) o.visible = false; }
@@ -300,7 +307,7 @@ function nuevaPartida() {
   datosFantasma = leerFantasma(fase.id);
   grabador = new Grabador();
   fantasma.visible = false;
-  guia = new Guia(esc.juego && esc.juego.ruta); guia.reiniciar(p.cuerpo.pos);
+  guia = new Guia(p.juego && p.juego.ruta); guia.reiniciar(p.cuerpo.pos);
   return p;
 }
 function reiniciarPartida() {
@@ -373,7 +380,12 @@ function salirAMenu(p) {
 addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 
 // --- Eventos de la partida ---
-let tAviso = 0;
+let tAviso = 0, tCartel = 0;
+// cartel grande de las pruebas (arriba, unos segundos)
+function cartel(a, b, c) {
+  $('cartel-a').textContent = a; $('cartel-b').textContent = b; $('cartel-c').textContent = c || '';
+  $('cartel').classList.add('ver'); tCartel = 3.2;
+}
 function aviso(txt, dur = 1.6) { $('aviso').textContent = txt; $('aviso').classList.add('ver'); tAviso = dur; }
 function alEvento(tipo, d) {
   switch (tipo) {
@@ -399,6 +411,9 @@ function alEvento(tipo, d) {
     }
     case 'golpe': sonido.golpe(); camCtl.sacudir(0.25); vibrar([50, 30, 50]); aviso('¡Ay!', 0.9); break;
     case 'quema': sonido.quema(); vibrar(80); break;
+    case 'prueba': cartel(`Prueba ${d.orden} de ${partida.pruebas.length}`, d.titulo, d.texto); sonido.control(); break;
+    case 'prueba_hecha': cartel('¡Superada!', d.titulo, `${d.tiempo.toFixed(1).replace('.', ',')} s`); sonido.potenciador(); efectos.confeti(d.plato.llegada.x, d.plato.llegada.y, d.plato.llegada.z); vibrar([30, 40, 30]); break;
+    case 'puerta': sonido.golpe(); aviso('¡De pega!', 1); break;
     case 'enemigo': {
       // solo si está cerca (los de lejos no se oyen)
       const c = partida.cuerpo; if (Math.hypot(d.x - c.pos.x, d.z - c.pos.z) > 25) break;
@@ -615,10 +630,12 @@ function bucle(ahora) {
     escena.setFoco(c.pos.x, c.pos.z, Q.radioSombra || 40);
   }
   if (tAviso > 0) { tAviso -= dt; if (tAviso <= 0) $('aviso').classList.remove('ver'); }
+  if (tCartel > 0) { tCartel -= dt; if (tCartel <= 0) $('cartel').classList.remove('ver'); }
   escena.actualizar(dt, camara);
   ambiente.actualizar(dt, camara);
   efectos.actualizar(dt);
   dibujoEnemigos.actualizar(estado === 'jugando' || estado === 'fin' ? dt : 0);
+  if (partida) dibujoPruebas.actualizar(dt, partida.mundo.t);
   musica.actualizar();
   renderer.render(scene, camara);
   vigilarRendimiento(dt);

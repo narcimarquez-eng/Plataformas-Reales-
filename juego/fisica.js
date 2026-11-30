@@ -97,7 +97,7 @@ export function crearMundo(datos) {
   for (const p of plataformas) {
     p.c = Math.cos(p.rot || 0); p.s = Math.sin(p.rot || 0);
     p.dx = 0; p.dy = 0; p.dz = 0;
-    if (p.mov || p.cae) {   // las que se mueven o caen: aparte, siempre se miran (son pocas)
+    if (p.mov || p.cae || p.anim) {   // las que se mueven, caen o se animan: aparte, siempre se miran (son pocas)
       p.base = { x: p.x, z: p.z, arriba: p.arriba, abajo: p.abajo };
       p.estado = 'quieta'; p.tPisada = 0; p.tEstado = 0;
       moviles.push(p); continue;
@@ -159,7 +159,7 @@ export function crearMundo(datos) {
     // Avanza el tiempo: plataformas que se mueven y que caen
     actualizar(dt) {
       mundo.t += dt;
-      for (const p of moviles) moverPlataforma(p, mundo.t, dt);
+      for (const p of moviles) moverPlataforma(p, mundo.t, dt, mundo);
     }
   };
   return mundo;
@@ -182,8 +182,18 @@ export function posicionMovil(p, t) {
   return { x: b.x + e[0] * k, y: e[1] * k, z: b.z + e[2] * k };
 }
 
-function moverPlataforma(p, t, dt) {
+function moverPlataforma(p, t, dt, mundo) {
   const x0 = p.x, z0 = p.z, a0 = p.arriba;
+  // animadas (pruebas): una función pone su posición, giro, altura, si está y si es sólida
+  if (p.anim) {
+    const r0 = p.rot || 0;
+    p.anim(p, t, dt, mundo);
+    p.c = Math.cos(p.rot || 0); p.s = Math.sin(p.rot || 0);
+    p.drot = (p.rot || 0) - r0;
+    p.dx = p.x - x0; p.dz = p.z - z0; p.dy = p.arriba - a0;
+    p.pisada = false;
+    return;
+  }
   const q = posicionMovil(p, t);
   let caida = 0;
   if (p.cae) {
@@ -204,8 +214,10 @@ function moverPlataforma(p, t, dt) {
 // Altura de la cara de arriba de una plataforma en (x, z): plana, o un tejado a dos aguas (del alero a la cumbrera,
 // que va a lo largo del ancho, en el centro del fondo)
 export function arribaEn(p, x, z) {
-  if (p.alero == null && !p.rampa) return p.arriba;
+  if (p.alero == null && !p.rampa && !p.inclina) return p.arriba;
   const lz = (x - p.x) * p.s + (z - p.z) * p.c;
+  // balancín: inclinado «inclina» rad a lo largo del fondo, con «arriba» en el centro
+  if (p.inclina) return p.arriba + Math.tan(p.inclina) * Math.max(-p.fondo / 2, Math.min(p.fondo / 2, lz));
   // rampa: sube a lo largo del fondo (z local), de «abajo» en −fondo/2 a «arriba» en +fondo/2
   if (p.rampa) return p.abajo + (p.arriba - p.abajo) * Math.min(1, Math.max(0, (lz + p.fondo / 2) / p.fondo));
   return p.alero + (p.arriba - p.alero) * Math.max(0, 1 - Math.abs(lz) / (p.fondo / 2));
@@ -290,8 +302,17 @@ export function pasoFisica(c, e, mundo, dt) {
   c.tSinTirolina = Math.max(0, c.tSinTirolina - dt);
   // la plataforma en la que está de pie lo lleva consigo
   const pl = c.plataforma;
-  if (pl && (c.modo === 'suelo' || c.modo === 'desliza') && pl.estado !== 'cae' && (pl.dx || pl.dy || pl.dz)) { c.pos.x += pl.dx; c.pos.z += pl.dz; c.pos.y += pl.dy; }
-  if (pl && pl.cae) pl.pisada = true;
+  if (pl && (c.modo === 'suelo' || c.modo === 'desliza') && pl.estado !== 'cae') {
+    if (pl.dx || pl.dy || pl.dz) { c.pos.x += pl.dx; c.pos.z += pl.dz; c.pos.y += pl.dy; }
+    // gira con ella (plataformas giratorias)
+    if (pl.drot) {
+      const ox = c.pos.x - pl.x, oz = c.pos.z - pl.z, cs = Math.cos(pl.drot), sn = Math.sin(pl.drot);
+      c.pos.x = pl.x + ox * cs + oz * sn; c.pos.z = pl.z - ox * sn + oz * cs; c.rumbo += pl.drot;
+    }
+    // cintas y troncos que ruedan: arrastran
+    if (pl.arrastre) { c.pos.x += pl.arrastre.x * dt; c.pos.z += pl.arrastre.z * dt; }
+  }
+  if (pl && (pl.cae || pl.anim)) { pl.pisada = true; pl.pisadaEn = c.pos; }
 
   if (c.modo === 'tirolina') pasoTirolina(c, e, mundo, dt, ev);
   else if (c.modo === 'escalera') pasoEscalera(c, e, mundo, dt, ev);
@@ -316,7 +337,7 @@ function heredarPlataforma(c, dt) {
 // Una plataforma que se mueve contra el cuerpo lo empuja (en vez de atravesarlo)
 function empujarPlataformas(c, mundo) {
   for (const p of mundo.moviles) {
-    if (p === c.plataforma || p.oculta || p.atravesable || !(p.dx || p.dz)) continue;
+    if (p === c.plataforma || p.oculta || p.atravesable || p.noEmpuja || !(p.dx || p.dz)) continue;
     if (p.arriba <= c.pos.y + A.PELDANO || p.abajo >= c.pos.y + A.ALTO) continue;
     if (!mundo.dentro(p, c.pos.x, c.pos.z, A.RADIO)) continue;
     const nx = c.pos.x + p.dx, nz = c.pos.z + p.dz;
