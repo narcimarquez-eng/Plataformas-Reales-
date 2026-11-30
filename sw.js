@@ -3,7 +3,7 @@
 //    de Mundos- (la línea MUNDOS la reescribe tools/actualizar-mundos.sh): al cambiar, se borra y se baja de nuevo.
 //  - three.js del CDN: primero la caché (la dirección lleva la versión).
 //  - El juego (index.html, juego/*.js, *.json…): primero la red, para que los cambios lleguen enseguida; sin red, la caché.
-const MUNDOS = 'bff96b0d';
+const MUNDOS = '4309d8ad';
 const PERSONAJES = '1';
 const PESADO = `pesado-${MUNDOS}-${PERSONAJES}`, THREE = 'three-0.186.1', JUEGO = 'juego';
 const RUTAS_PESADAS = /\/(assets|glb|personajes|js)\//;
