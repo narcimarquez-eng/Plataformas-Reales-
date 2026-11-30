@@ -28,8 +28,16 @@ for (const f of FASES) {
     const esc = E.crear(opcionesFase(Object.assign({}, f, { semilla })));
     if (!esc.juego || !esc.juego.jugable) continue;
     const r = jugarConBot(new Partida(E, esc, {}), esc.juego);
-    const ok = r.llega && r.caidas === 0;
-    console.log(`${f.id.padEnd(11)} semilla ${String(semilla).padStart(6)}: ${ok ? '✔' : '✘'} ${r.tiempo.toFixed(0)} s, ${r.caidas} caídas, ${esc.juego.recorrido} m, ${esc.juego.saltos.length} saltos`);
+    // y con los desvíos a las gemas: todas (salvo un ramal junto a la meta) sin caerse
+    let gemasOk = true;
+    if (r.llega && r.caidas === 0 && (esc.juego.gemas || []).length) {
+      const pg = new Partida(E, esc, {}), rg = jugarConBot(pg, esc.juego, { gemas: true });
+      const meta = esc.elementos.find(e => e.tipo === 'meta');
+      const cuentan = pg.gemas.filter(g => { const jg = esc.juego.gemas.find(x => x.id === g.id); return !(jg && meta && Math.hypot(jg.desde.x - meta.x, jg.desde.z - meta.z) < 8); });
+      gemasOk = rg.llega && rg.caidas === 0 && cuentan.every(g => g.cogida);
+    }
+    const ok = r.llega && r.caidas === 0 && gemasOk;
+    console.log(`${f.id.padEnd(11)} semilla ${String(semilla).padStart(6)}: ${ok ? '✔' : '✘'} ${r.tiempo.toFixed(0)} s, ${r.caidas} caídas${gemasOk ? '' : ', gemas mal'}, ${esc.juego.recorrido} m, ${esc.juego.saltos.length} saltos`);
     if (ok) elegida = { semilla, recorrido: esc.juego.recorrido, saltos: esc.juego.saltos.length, tiempoBot: +r.tiempo.toFixed(1) };
   }
   if (!elegida) console.log(`${f.id}: ninguna semilla sirve`);

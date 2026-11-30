@@ -18,7 +18,7 @@ export function crearPeligros(E, esc) {
     // centro y radio de la zona que puede tocar (para no mirarlo si se está lejos)
     let cx = el.x, cz = el.z, alcance = 3;
     if (p.clase === 'patrulla') alcance = (p.movimiento ? p.movimiento.amplitud : 4) + 2;
-    if (p.clase === 'rodante') { cx = (p.puntos[0].x + p.puntos[p.puntos.length - 1].x) / 2; cz = (p.puntos[0].z + p.puntos[p.puntos.length - 1].z) / 2; alcance = p.largo / 2 + 2; }
+    if (p.clase === 'rodante') { cx = (p.puntos[0].x + p.puntos[p.puntos.length - 1].x) / 2; cz = (p.puntos[0].z + p.puntos[p.puntos.length - 1].z) / 2; alcance = p.largo / 2 + 2 + (p.ancho || 0) / 2; }
     if (p.clase === 'pendulo') { cx = p.pivote.x; cz = p.pivote.z; alcance = p.largo + 2; }
     if (p.clase === 'pinchos') alcance = Math.hypot(p.ancho, p.fondo) / 2 + 1.5;
     const rot = (el.rotY || 0) * RAD;
@@ -43,6 +43,16 @@ export function contacto(pz, e, pos, vy) {
     if (dh > p.radio + A.RADIO * 0.9 || pos.y > arriba + 0.05 || pos.y + A.ALTO < abajo) return null;
     if (vy < 0 && pos.y > e.y) return { tipo: 'pisoton' };   // cayendo y con los pies por encima de su centro
     return { tipo: 'golpe', dx: pos.x - e.x, dz: pos.z - e.z };
+  }
+  // tronco que baja rodando por un paso, atravesado de lado a lado (cilindro de «ancho» m a lo ancho de la ruta)
+  if (pz.clase === 'rodante' && p.ancho && p.paso) {
+    const tx = p.paso.tx, tz = p.paso.tz, dx = pos.x - e.x, dz = pos.z - e.z;
+    const aLo = dx * tz - dz * tx, aLargo = dx * tx + dz * tz;   // a lo ancho (eje del tronco) y a lo largo de la ruta
+    if (Math.abs(aLo) > p.ancho / 2 + A.RADIO) return null;
+    const y0 = pos.y + A.RADIO, y1 = pos.y + A.ALTO - A.RADIO, yc = Math.max(y0, Math.min(y1, e.y));
+    if (Math.hypot(aLargo, e.y - yc) > p.radio + A.RADIO * 0.85) return null;
+    const s = Math.sign(aLargo) || 1;
+    return { tipo: 'golpe', dx: tx * s, dz: tz * s };
   }
   if (pz.clase === 'rodante' || pz.clase === 'pendulo') {
     const r = p.radio + A.RADIO * 0.85;

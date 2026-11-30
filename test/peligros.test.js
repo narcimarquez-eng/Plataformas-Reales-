@@ -33,6 +33,13 @@ test('rodante, péndulo, pinchos y llamarada', () => {
   assert.equal(contacto(ro, er, en(er.x, er.y + 0.8, 0), 3), null, 'saltándola');
   assert.equal(ro.estado(4.5).visible, false, 'al final del recorrido no está (hueco)');
 
+  // el tronco de un paso: cilindro a lo ancho de la ruta (aquí la ruta va por x; el tronco, a lo largo de z)
+  const tr = pz({ x: 5, z: 0, props: { clase: 'rodante', suelo: 0, puntos: [{ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }], largo: 10, radio: 0.45, vel: 4, periodo: 4, fase: 0, ancho: 4, paso: { variante: 'puente', ancho: 3, tx: 1, tz: 0 } } });
+  const et = tr.estado(1);   // a 4 m
+  assert.equal(contacto(tr, et, en(4.2, 0, 1.6), 0).tipo, 'golpe', 'en un lado del tronco también da');
+  assert.equal(contacto(tr, et, en(4.2, 0, 2.8), 0), null, 'fuera de su largo');
+  assert.equal(contacto(tr, et, en(4.2, 1.2, 0), -2), null, 'saltándolo');
+
   const pe = pz({ x: 0, z: 0, props: { clase: 'pendulo', suelo: 0, pivote: { x: 0, y: 6, z: 0 }, largo: 5, amplitud: 1, periodo: 3, fase: 0, plano: [1, 0, 0], radio: 0.55 } });
   const ep = pe.estado(0);
   assert.ok(Math.abs(ep.y - 1) < 1e-9, 'abajo del todo a t = 0');

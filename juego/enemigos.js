@@ -65,7 +65,7 @@ export class Enemigos {
   }
   _evento(tipo, e, extra) { this.eventos.push({ tipo, id: e.id, bicho: e.tipo, x: e.x, y: e.y, z: e.z, ...extra }); }
 
-  // j: el jugador { x, y, z, vx, vz } (pies)
+  // j: el jugador { x, y, z, vx, vz, enSuelo } (pies)
   paso(dt, j) {
     for (const e of this.bichos) {
       if (!e.vivo) { e.tMuerto += dt; continue; }
@@ -106,7 +106,7 @@ export class Enemigos {
         case 'pinguino':
           if (e.estado === 'patrulla') {
             vel = e.vel;
-            if (e.enfriar <= 0 && d < 13 && d > 2 && Math.abs(dy) < 6) { this._estado(e, 'lanza'); e.objetivo = { x: j.x, z: j.z }; }
+            if (e.enfriar <= 0 && d < 10 && d > 2 && Math.abs(dy) < 5 && j.enSuelo !== false) { this._estado(e, 'lanza'); e.objetivo = { x: j.x, z: j.z }; }
           } else if (e.estado === 'lanza') {
             e.rumbo = Math.atan2(rx, rz);
             if (!e.lanzada && e.t > 0.35) { e.lanzada = true; this._lanzar(e, j); }
@@ -175,7 +175,7 @@ export class Enemigos {
     }
     for (const b of this.bolas) {
       const y0 = pos.y + A.RADIO, y1 = pos.y + A.ALTO - A.RADIO, yc = Math.max(y0, Math.min(y1, b.y));
-      if (Math.hypot(b.x - pos.x, b.y - yc, b.z - pos.z) < R_NIEVE + A.RADIO * 0.85) { b.fin = true; return { tipo: 'golpe', dx: b.vx, dz: b.vz, fuerza: 2.2, sube: 2.5, bola: true }; }   // (solo desequilibra: no tira de un borde)
+      if (Math.hypot(b.x - pos.x, b.y - yc, b.z - pos.z) < R_NIEVE + A.RADIO * 0.85) { b.fin = true; return { tipo: 'golpe', dx: b.vx, dz: b.vz, fuerza: 1.6, sube: 2, bola: true }; }   // (solo desequilibra: no tira de un borde)
     }
     for (const o of this.ondas) {
       const g = this.mundo.altura(pos.x, pos.z), dh = Math.hypot(pos.x - o.x, pos.z - o.z);

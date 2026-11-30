@@ -38,6 +38,13 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **5 mundos × 5 fases**: Prado, Otoño, Desierto, Nieve y Volcán. Cada fase es una semilla fija del generador con
   el bioma del mundo y una dificultad que sube poco a poco de 0 (la primera del Prado: 200 m y 13 saltos) a 1 (la
   última del Volcán: 600 m y casi 60 saltos).
+- **Formas de nivel** ([vistas aéreas](docs/capturas/formas-de-nivel.jpg)): según la semilla, la ruta va por una cresta,
+  en zigzag por una ladera, por un valle, alrededor de un lago, en terrazas o en espiral alrededor de una montaña (en
+  las 25 fases salen las seis). El pueblo, junto a la salida; la primera casa se sube de muchas maneras: rampa,
+  escalera, escalera de mano, andamio o piezas apiladas (cajas y barriles, carro con toldo, porche, pacas, huerto, pozo
+  o balcón) por el frente, el costado o la esquina ([capturas](docs/capturas/entradas-y-pasos.jpg)).
+- **Pasos estrechos**: los pinchos, las llamaradas, los péndulos y los troncos que ruedan están en puentes, pasillos
+  entre paredes o cornisas: no se pueden rodear.
 - **Cada fase es distinta de principio a fin**: el generador elige por semilla el primer bloque (entre 9 comienzos
   fáciles), el orden de los del medio, el gran final (abismo, pared con repisas, pilares, plataformas móviles,
   escalera de roca, trampolín o géiser, tirolina, grieta-rampa-abismo… y chimenea o planeo si el mundo tiene esa

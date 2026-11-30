@@ -174,7 +174,7 @@ export class Partida {
   // Enemigos: se mueven y atacan; caerles encima los quita (y rebota), si no empujan
   _enemigos(c, dt) {
     const en = this.enemigos;
-    en.paso(dt, { x: c.pos.x, y: c.pos.y, z: c.pos.z, vx: c.vel.x, vz: c.vel.z });
+    en.paso(dt, { x: c.pos.x, y: c.pos.y, z: c.pos.z, vx: c.vel.x, vz: c.vel.z, enSuelo: c.enSuelo });
     for (const e of en.eventos) this.alEvento('enemigo', e);
     en.eventos.length = 0;
     const r = en.contacto(c.pos, c.vel.y);
