@@ -14,7 +14,10 @@ export class CamaraTercera {
     this.cam = camara; this.mundo = mundo;
     this.yaw = 0; this.pitch = 0.36; this.dist = 7.5; this.distReal = 7.5;
     this.foco = null; this.focoY = 0; this.tManual = 9;
+    this.sacudida = 0;
   }
+  // Sacudida corta (caída fuerte, golpe): f ≈ metros de desplazamiento máximo; se apaga en ~0,3 s
+  sacudir(f) { this.sacudida = Math.max(this.sacudida, f); }
   // Pone la cámara detrás del personaje (al empezar y al reaparecer)
   colocar(cuerpo) {
     this.yaw = cuerpo.rumbo + Math.PI; this.pitch = 0.36; this.tManual = 9;
@@ -60,6 +63,11 @@ export class CamaraTercera {
     this.cam.position.set(ojo.x + dir.x * d, ojo.y + dir.y * d, ojo.z + dir.z * d);
     // si está muy cerca, mira más a la cabeza
     this.cam.lookAt(ojo.x, ojo.y + (d < 3 ? 0.2 : 0), ojo.z);
+    if (this.sacudida > 0.002) {
+      const s = this.sacudida;
+      this.cam.position.x += (Math.random() - 0.5) * s; this.cam.position.y += (Math.random() - 0.5) * s; this.cam.position.z += (Math.random() - 0.5) * s;
+      this.sacudida *= Math.exp(-12 * dt);
+    } else this.sacudida = 0;
   }
   // Distancia libre desde «o» en la dirección «dir» (hasta «max»)
   _libre(o, dir, max) {

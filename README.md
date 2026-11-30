@@ -9,6 +9,15 @@ JavaScript sin compilación, con three.js 0.186.1 por importmap.
 `ccr-063f7737-0xseqy`: cada vez que se sube algo a esa rama la web se actualiza en un par de minutos). En el móvil,
 en horizontal; desde el menú del navegador se puede «Añadir a pantalla de inicio».
 
+**Pantalla completa:** botón ⛶ arriba a la derecha o tecla F. En el móvil se pone sola al empezar a jugar (se puede
+quitar en Ajustes) y se fija en horizontal. En el iPhone, Safari no lo permite: Compartir → «Añadir a pantalla de
+inicio», y desde ese icono se abre sin barras. Instalado así (o con «Instalar aplicación» en Android) arranca a
+pantalla completa y en horizontal (`manifest.webmanifest`).
+
+**Carga:** la primera vez se bajan unos 30 MB; después, `sw.js` los guarda en el teléfono y el juego arranca al
+momento, también sin conexión (lo ya visitado). Las texturas, los modelos y el generador se guardan ligados a la
+versión de Mundos- (al actualizarla, se bajan de nuevo); el código del juego se pide siempre primero a la red.
+
 **Cómo jugar en local:** sirve la carpeta por web (`npm run servir` → <http://localhost:8080>) o publícala en GitHub Pages.
 Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo doble clic.
 `?fase=prado-1` en la dirección entra directo en una fase; `?calidad=baja` fuerza una calidad.
@@ -58,8 +67,23 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **Personajes**: 12 aldeanos con ropa actual, con sus animaciones (quieto, andar y correr mezclados según la
   velocidad; salto partido en despegue, aire y aterrizaje; caída por código; celebración en la meta) y sombra redonda
   bajo los pies para calcular los saltos.
-- **Sonido** hecho con WebAudio (sin archivos): pasos según el suelo (hierba, roca, madera), salto, aterrizaje,
-  moneda, chapuzón, punto de control y meta.
+- **Sonido y música** hechos con WebAudio (sin archivos): pasos según el suelo (hierba, roca, madera), salto,
+  aterrizaje, moneda, chapuzón, punto de control y meta; y una música por mundo compuesta al momento
+  (`juego/musica.js`): Prado en sol mayor y punteado, Otoño en re dórico con flauta, Desierto en la frigio dominante
+  con laúd y tambores, Nieve en mi lidio con campanillas y Volcán en do menor con sintetizador. La melodía cambia
+  con la fase y cada 32 compases; en la pausa suena más baja y apagada. Volumen aparte en Ajustes.
+- **Respuesta** (`juego/efectos.js`): polvo al saltar y al aterrizar del color del suelo de cada mundo, destellos al
+  coger monedas y gemas, confeti en los puntos de control, sacudida de cámara en las caídas fuertes y vibración en
+  el móvil (se puede quitar).
+- **Flecha del camino** (`juego/guia.js`): bajo el cronómetro, hacia dónde sigue la ruta (no en línea recta a la
+  meta) y los metros que quedan. Casi transparente mientras se avanza; se ve del todo si se va hacia otro lado o se
+  está parado.
+- **Ayudas**: tras 3 caídas en el mismo tramo sale «👻 Ver cómo se pasa» (y siempre en la pausa): el bot juega el
+  tramo desde donde estás hasta el siguiente punto de control y se ve como un fantasma verde al que seguir
+  (`juego/ayuda.js`). Con el **modo ayuda** (Ajustes), al caer se vuelve al último suelo firme y no al punto de
+  control, y hay más margen para saltar desde el borde y para el salto guardado.
+- **Personajes que se ganan**: 4 desde el principio; 6 más con estrellas (6, 12, 20, 30, 42 y 55) y 2 con gemas (15
+  y 45). Solo cuentan las 25 fases, no las aleatorias. Al ganar uno, se avisa en la pantalla final.
 - **Calidad**: alta, media, baja (móvil: hierba cerca, sombras de 1024 solo alrededor del personaje, menos
   resolución, sin pueblos completos) y mínima. En automática, si van menos de 48 fps baja la resolución, luego quita
   las sombras y luego la hierba.
@@ -72,6 +96,9 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 | `juego/fisica.js` | Física y colisiones, sin three.js: la misma en el juego y en las pruebas. |
 | `juego/nivel.js` | Una fase: el escenario como mundo de colisión, monedas, puntos de control, meta, hoyos y estrellas. |
 | `juego/fantasma.js` | Graba la partida del récord y la reproduce (el «fantasma»). |
+| `juego/musica.js`, `juego/efectos.js` | Música de cada mundo compuesta al momento; polvo, destellos y confeti. |
+| `juego/guia.js`, `juego/ayuda.js` | Flecha del camino; «ver cómo se pasa» (el bot juega el tramo y se graba como fantasma). |
+| `juego/pantalla.js`, `sw.js`, `manifest.webmanifest` | Pantalla completa y horizontal; caché de archivos; instalar como aplicación. |
 | `juego/bot.js` | Bot que juega una fase siguiendo `esc.juego.ruta` y `esc.juego.saltos` (solo decide la entrada, como un mando). |
 | `juego/camara.js`, `juego/controles.js`, `juego/personaje.js`, `juego/sonido.js` | Cámara, controles, personaje animado y sonido. |
 | `juego/fases.js`, `juego/semillas.js` | Mundos, fases, dificultad, estrellas y progreso. Las semillas comprobadas las escribe `tools/elegir-semillas.mjs`. |
@@ -102,10 +129,11 @@ los 12 looks de ropa actual a `.glb` (piezas rígidas colgadas de una jerarquía
 animaciones, simplifica la malla, une piezas, pasa las texturas a WebP de 256 px y comprime con meshopt.
 
 ## Pruebas
-- `npm test` (35 pruebas): variedad entre fases (comienzos, finales y cumbres), mecánicas nuevas con y sin cada habilidad (`test/mecanicas.test.js`), el fantasma, física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
+- `npm test` (39 pruebas): flecha del camino, modo ayuda y «ver cómo se pasa», personajes que se ganan, variedad entre fases (comienzos, finales y cumbres), mecánicas nuevas con y sin cada habilidad (`test/mecanicas.test.js`), el fantasma, física con mundos de prueba (altura del salto, huecos de la medida de `Escenario.SALTO`, tiempo de
   coyote, salto guardado, peldaños y paredes, cuestas y cortados, plataformas giradas, repisas atravesables, agua y
   vacío) y el bot en las 25 fases y en 36 niveles al azar de tres dificultades.
 - `node tools/probar-navegador.mjs [fase] [carpeta]`: abre el juego en Chromium (escritorio 1280×720 y un Pixel 7 en
-  horizontal), recorre los menús, mueve al personaje con el teclado, el joystick táctil y el botón de salto, comprueba
-  que no haya errores ni archivos que falten y guarda capturas. Sin GPU, Chromium dibuja a ~1 fps: la carrera se
+  horizontal), recorre los menús, mueve al personaje con el teclado, el joystick táctil y el botón de salto, comprueba la pantalla completa, la
+  flecha del camino, la música, «ver cómo se pasa» y los personajes por ganar,
+  la pantalla completa, la flecha del camino, la música y «ver cómo se pasa», que no haya errores ni archivos que falten y guarda capturas. Sin GPU, Chromium dibuja a ~1 fps: la carrera se
   simula con un gancho del juego (`window.__juego.simular`).

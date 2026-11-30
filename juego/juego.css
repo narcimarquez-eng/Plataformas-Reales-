@@ -61,6 +61,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo)
 .tarjeta.mundo { border-top: 5px solid var(--color, #888); }
 .tarjeta.elegido { outline: 3px solid var(--primario); }
 .tarjeta img { width: 100%; max-width: 96px; aspect-ratio: 3 / 5; object-fit: cover; border-radius: 10px; background: #0b121a; }
+.tarjeta.cerrado img { filter: grayscale(1) brightness(0.55); }
+.panel header .totales { margin-left: auto; font-weight: 700; color: var(--oro); }
 .tarjeta .candado { position: absolute; top: 8px; right: 10px; }
 .numero-fase { font-size: 2rem; font-weight: 800; }
 .estrellas { color: rgba(255, 255, 255, 0.25); letter-spacing: 2px; }
@@ -88,11 +90,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo)
 #hud-monedas { left: max(12px, var(--seguro-izq)); display: flex; align-items: center; gap: 8px; }
 #hud-tiempo { left: 50%; transform: translateX(-50%); }
 #hud-gemas { left: max(12px, var(--seguro-izq)); top: calc(max(10px, var(--seguro-arr)) + 38px); }
-#hud-poten { left: 50%; transform: translateX(-50%); top: calc(max(10px, var(--seguro-arr)) + 38px); font-size: 0.9rem; color: #ffe9a8; }
+#hud-poten { left: 50%; transform: translateX(-50%); top: calc(max(10px, var(--seguro-arr)) + 74px); font-size: 0.9rem; color: #ffe9a8; }
 .icono-moneda { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6b0, #f1c40f 55%, #b8860b); display: inline-block; }
 .hud-boton { position: absolute; top: max(8px, var(--seguro-arr)); right: max(12px, var(--seguro-der)); pointer-events: auto;
   width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: var(--hud);
   color: rgba(255, 255, 255, 0.85); font-size: 1.1rem; cursor: pointer; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+#hud-guia { left: 50%; transform: translateX(-50%); top: calc(max(10px, var(--seguro-arr)) + 38px); font-size: 0.85rem;
+  display: flex; align-items: center; gap: 6px; opacity: 0.35; transition: opacity 0.6s; padding: 2px 9px; }
+#hud-guia.ver { opacity: 0.95; }
+#guia-flecha { display: inline-block; color: var(--oro); font-size: 0.95rem; transition: transform 0.12s linear; }
+.hud-ver { position: absolute; top: calc(max(8px, var(--seguro-arr)) + 52px); right: max(12px, var(--seguro-der)); pointer-events: auto;
+  border-radius: 12px; border: 1px solid rgba(160, 255, 200, 0.5); background: rgba(20, 60, 40, 0.45); color: #d8ffe6;
+  font: inherit; font-weight: 700; font-size: 0.95rem; padding: 9px 12px; cursor: pointer; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  animation: latido 1.6s ease-in-out infinite; }
+@keyframes latido { 50% { transform: scale(1.05); } }
+#btn-pantalla { right: calc(max(12px, var(--seguro-der)) + 50px); }
 #aviso { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); font-size: 1.15rem; font-weight: 700;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
 #aviso.ver { opacity: 0.92; }

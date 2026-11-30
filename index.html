@@ -6,6 +6,11 @@
   <meta name="theme-color" content="#1b2a3a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Plataformas">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icono-192.png">
+  <link rel="apple-touch-icon" href="icono-192.png">
   <title>Plataformas Reales</title>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
   <link rel="stylesheet" href="juego/juego.css">
@@ -19,7 +24,10 @@
     <div class="hud-caja" id="hud-gemas" hidden>💎 <span id="txt-gemas">0/3</span></div>
     <div class="hud-caja" id="hud-poten" hidden></div>
     <div class="hud-caja" id="hud-tiempo">0:00.0</div>
+    <div class="hud-caja" id="hud-guia" aria-label="Por dónde sigue el camino"><span id="guia-flecha">▲</span><span id="txt-guia"></span></div>
     <button class="hud-boton" id="btn-pausa" aria-label="Pausa">⏸</button>
+    <button class="hud-ver" id="btn-ver" hidden>👻 Ver cómo se pasa</button>
+    <button class="hud-boton" id="btn-pantalla" aria-label="Pantalla completa" title="Pantalla completa (F)" hidden>⛶</button>
     <div id="aviso"></div>
   </div>
 
@@ -80,7 +88,8 @@
 
   <section class="pantalla" id="pantalla-personaje" hidden>
     <div class="panel ancho">
-      <header><button class="boton volver" data-ir="inicio">←</button><h2>Elige personaje</h2></header>
+      <header><button class="boton volver" data-ir="inicio">←</button><h2>Elige personaje</h2><span class="totales" id="txt-totales"></span></header>
+      <p class="ayuda">Los personajes con 🔒 se ganan con las estrellas (★) y las gemas (💎) de las fases.</p>
       <div class="rejilla personajes" id="lista-personajes"></div>
     </div>
   </section>
@@ -98,8 +107,15 @@
         </select>
       </label>
       <label class="campo">Sonido <input type="checkbox" id="chk-sonido" checked></label>
+      <label class="campo">Música <input type="range" id="inp-musica" min="0" max="1" step="0.05" value="0.5"></label>
+      <label class="campo" id="campo-vibracion">Vibración <input type="checkbox" id="chk-vibracion" checked></label>
       <label class="campo">Sensibilidad de la cámara <input type="range" id="inp-sensibilidad" min="0.4" max="2" step="0.1" value="1"></label>
       <label class="campo">Mostrar FPS <input type="checkbox" id="chk-fps"></label>
+      <label class="campo">Modo ayuda <input type="checkbox" id="chk-ayuda"></label>
+      <p class="ayuda">Con el modo ayuda, al caer vuelves al último suelo firme (no al punto de control) y hay más margen para saltar desde el borde.</p>
+      <label class="campo">Flecha del camino <input type="checkbox" id="chk-guia" checked></label>
+      <label class="campo" id="campo-pantalla">Pantalla completa al jugar <input type="checkbox" id="chk-pantalla"></label>
+      <p class="ayuda" id="txt-pantalla-ios" hidden>En el iPhone, Safari no deja poner una web a pantalla completa: pulsa Compartir → «Añadir a pantalla de inicio» y abre el juego desde ese icono.</p>
       <button class="boton peligro" id="btn-borrar">Borrar el progreso</button>
       <p class="ayuda" id="txt-version"></p>
     </div>
@@ -110,6 +126,7 @@
       <h2>Pausa</h2>
       <button class="boton grande primario" id="btn-continuar">▶ Continuar</button>
       <button class="boton" id="btn-control">↩ Último punto de control</button>
+      <button class="boton" id="btn-ver-pausa">👻 Ver cómo se pasa este tramo</button>
       <button class="boton" id="btn-reiniciar">⟲ Empezar la fase</button>
       <button class="boton" data-ir="ajustes">⚙ Ajustes</button>
       <button class="boton" id="btn-salir">☰ Salir a las fases</button>

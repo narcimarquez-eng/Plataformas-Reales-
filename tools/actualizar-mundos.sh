@@ -42,4 +42,6 @@ cat > "$JUEGO/MUNDOS_VERSION.json" <<JSON
   "nota": "js/, assets/ y glb/ son copia de Mundos-: no se editan aquí, se actualizan con tools/actualizar-mundos.sh"
 }
 JSON
+# la caché del service worker va ligada a esta versión: así los jugadores bajan los archivos nuevos
+sed -i "s/^const MUNDOS = '.*';/const MUNDOS = '${COMMIT:0:8}';/" "$JUEGO/sw.js"
 echo "Mundos- $REF @ ${COMMIT:0:8} copiado en $JUEGO ($(du -sh "$JUEGO/js" "$JUEGO/assets" "$JUEGO/glb" | awk '{print $1}' | paste -sd+))"

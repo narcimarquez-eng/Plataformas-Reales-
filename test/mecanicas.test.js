@@ -260,3 +260,46 @@ test('impulso en el aire: agacharse en el aire da un empujón horizontal, una ve
     assert.equal(c.pos.x > 10 && c.pos.y === 0, pasa, `habilidades ${hab}: x=${c.pos.x.toFixed(1)} y=${c.pos.y.toFixed(1)}`);
   }
 });
+
+test('modo ayuda: al caer vuelve al último suelo firme, no al punto de control', async () => {
+  const { Partida } = await import('../juego/nivel.js');
+  const { jugarConBot } = await import('../juego/bot.js');
+  const { FASES, opcionesFase } = await import('../juego/fases.js');
+  const { createRequire } = await import('node:module');
+  const E = createRequire(import.meta.url)('../js/escenario-core.js');
+  const esc = E.crear(opcionesFase(FASES[2]));
+  for (const ayuda of [false, true]) {
+    const p = new Partida(E, esc, { ayuda });
+    jugarConBot(p, esc.juego, { tMax: 25 });   // un trozo de la fase
+    const antes = { ...p.cuerpo.pos };
+    p.caida('vacio');
+    const d = Math.hypot(p.cuerpo.pos.x - antes.x, p.cuerpo.pos.z - antes.z);
+    const r = p.reaparicion, enControl = Math.hypot(p.cuerpo.pos.x - r.x, p.cuerpo.pos.z - r.z) < 0.5;
+    if (ayuda) assert.ok(d < 14 && !enControl, `ayuda: reaparece a ${d.toFixed(1)} m (en el control: ${enControl})`);
+    else assert.ok(enControl, 'sin ayuda: en el punto de control');
+  }
+});
+
+test('«ver cómo se pasa»: el bot pasa el tramo desde un punto de la fase sin caerse', async () => {
+  const { Partida } = await import('../juego/nivel.js');
+  const { jugarConBot } = await import('../juego/bot.js');
+  const { demostracion } = await import('../juego/ayuda.js');
+  const { estadoFantasma } = await import('../juego/fantasma.js');
+  const { FASES, opcionesFase } = await import('../juego/fases.js');
+  const { createRequire } = await import('node:module');
+  const E = createRequire(import.meta.url)('../js/escenario-core.js');
+  let hechas = 0;
+  for (const f of [FASES[4], FASES[12], FASES[20]]) {
+    const esc = E.crear(opcionesFase(f));
+    const p = new Partida(E, esc, { habilidades: f.mundo.habilidades });
+    jugarConBot(p, esc.juego, { tMax: 30 });
+    const c = p.cuerpo;
+    const d = demostracion(E, esc, f.mundo.habilidades, { x: c.pos.x, y: c.pos.y, z: c.pos.z, rumbo: c.rumbo, t: p.mundo.t, orden: p.reaparicion.orden, enSuelo: c.enSuelo }, p.reaparicion);
+    assert.ok(d, `${f.id}: sin demostración`);
+    const o = d.desdeControl ? p.reaparicion : c.pos, e0 = estadoFantasma(d, 0), e1 = estadoFantasma(d, d.tiempo);
+    assert.ok(Math.hypot(e0.pos.x - o.x, e0.pos.z - o.z) < 1, 'empieza donde está el jugador (o en su punto de control)');
+    assert.ok(Math.hypot(e1.pos.x - o.x, e1.pos.z - o.z) > 15, 'y avanza');
+    hechas++;
+  }
+  assert.equal(hechas, 3);
+});

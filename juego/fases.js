@@ -115,3 +115,20 @@ export function guardarFantasma(faseId, f) { try { localStorage.setItem(CLAVE_FA
 export function estrellasMundo(p, m) {
   return m.fases.reduce((s, _, k) => s + ((p.fases[`${m.id}-${k + 1}`] || {}).estrellas || 0), 0);
 }
+
+// --- Personajes que se ganan: 4 desde el principio; el resto con estrellas o con gemas de las 25 fases ---
+export const DESBLOQUEOS = {
+  college: { estrellas: 6 }, biker: { estrellas: 12 }, worker: { estrellas: 20 }, winter: { estrellas: 30 },
+  trench: { estrellas: 42 }, suit: { estrellas: 55 }, chic_dress: { gemas: 15 }, doctor: { gemas: 45 }
+};
+// estrellas y gemas de las fases fijas (las aleatorias no cuentan)
+export function totales(p) {
+  let estrellas = 0, gemas = 0;
+  for (const f of FASES) { const r = p.fases[f.id]; if (r) { estrellas += r.estrellas || 0; gemas += (r.gemas || []).length; } }
+  return { estrellas, gemas, maxEstrellas: FASES.length * 3, maxGemas: FASES.length * 3 };
+}
+export function personajeAbierto(p, id, t = totales(p)) {
+  const r = DESBLOQUEOS[id];
+  return !r || ((!r.estrellas || t.estrellas >= r.estrellas) && (!r.gemas || t.gemas >= r.gemas));
+}
+export const textoRequisito = id => { const r = DESBLOQUEOS[id]; return !r ? '' : r.estrellas ? `★ ${r.estrellas}` : `💎 ${r.gemas}`; };

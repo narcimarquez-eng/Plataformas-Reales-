@@ -51,6 +51,11 @@ await probar('escritorio', { viewport: { width: 1280, height: 720 }, deviceScale
     await captura('1-menu');
     // sin GPU cada fotograma tarda ~1 s: los clics se hacen desde la página (p.click esperaría a que «se esté quieto»)
     const clic = sel => p.evaluate(s => document.querySelector(s).click(), sel);
+    await clic('#pantalla-inicio [data-ir="personaje"]'); await p.waitForTimeout(1500); await captura('1b-personajes');
+    const cerrados = await p.evaluate(() => document.querySelectorAll('#lista-personajes .tarjeta.cerrado').length);
+    console.log('  personajes por ganar:', cerrados);
+    if (cerrados !== 8) { fallos++; console.log('  ❌ deberían quedar 8 personajes por ganar'); }
+    await clic('#pantalla-personaje [data-ir="inicio"]');
     await clic('#pantalla-inicio [data-ir="mundos"]'); await p.waitForTimeout(400); await captura('2-mundos');
     await clic('.tarjeta.mundo'); await p.waitForTimeout(400); await captura('3-fases');
     await clic('#lista-fases .tarjeta');
@@ -76,7 +81,27 @@ await probar('escritorio', { viewport: { width: 1280, height: 720 }, deviceScale
     const b = await pos(p);
     console.log('  se ha movido de', a, 'a', b);
     if (Math.hypot(b.x - a.x, b.z - a.z) < 3) { fallos++; console.log('  ❌ el personaje no avanza'); }
+    // pantalla completa con el botón ⛶ del marcador
+    const bp = await p.evaluate(() => { const r = document.getElementById('btn-pantalla').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await p.mouse.click(bp.x, bp.y);   // (un clic de verdad: la pantalla completa solo se deja pedir desde un gesto)
+    const completa = await p.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 20000 }).then(() => true).catch(() => false);
+    console.log('  pantalla completa:', completa);
+    if (!completa) { fallos++; console.log('  ❌ el botón de pantalla completa no funciona'); }
+    if (completa) await p.evaluate(() => document.exitFullscreen());
+    const extra = await p.evaluate(() => window.__juego.extra());
+    console.log('  flecha del camino y música:', extra);
+    if (!extra.guia || !/m|Meta/.test(extra.guiaTxt)) { fallos++; console.log('  ❌ no se ve la flecha del camino'); }
+    if (!extra.musica) { fallos++; console.log('  ❌ sin música'); }
     await p.keyboard.press('Escape'); await p.waitForFunction(() => window.__juego.estado() === 'pausa', null, { timeout: 60000 }); await captura('6-pausa');
+    // «ver cómo se pasa» desde la pausa: fantasma verde del bot
+    await clic('#btn-ver-pausa');
+    await p.waitForFunction(() => window.__juego.estado() === 'jugando', null, { timeout: 60000 });
+    const conDemo = await p.evaluate(() => window.__juego.extra().demo);
+    console.log('  ver cómo se pasa:', conDemo);
+    if (!conDemo) { fallos++; console.log('  ❌ «ver cómo se pasa» no da fantasma'); }
+    await p.evaluate(() => { window.__juego.simular({}, 1.2); window.__juego.congelar(true); });
+    await p.waitForTimeout(1500); await captura('6b-ver-como-se-pasa');
+    await p.evaluate(() => window.__juego.congelar(false));
     // vista del mundo pequeño desde el punto de vista que pone Mundos- (elemento «camara»), alejada para verlo entero
     await p.evaluate(() => {
       const J = window.__juego, esc = J.esc(), E = window.Escenario, cam = esc.elementos.find(e => e.tipo === 'camara');

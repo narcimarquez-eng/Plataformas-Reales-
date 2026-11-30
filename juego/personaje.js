@@ -60,12 +60,13 @@ export class Personaje {
   }
 
   // Copia translúcida para el «fantasma» del récord (sin sombras)
-  hacerFantasma() { this.fantasma = true; this.sombra.visible = false; if (this.modelo) this._volverFantasma(); }
+  // color: tinte (azul el del récord; verde el de «ver cómo se pasa»)
+  hacerFantasma(color = '#9fd3ff', opacidad = 0.35) { this.fantasma = true; this.colorFantasma = color; this.opacidadFantasma = opacidad; this.sombra.visible = false; if (this.modelo) this._volverFantasma(); }
   _volverFantasma() {
     this.modelo.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = false;
-      const pasar = m => { const c = m.clone(); c.transparent = true; c.opacity = 0.35; c.depthWrite = false; if (c.color) c.color.lerp(new THREE.Color('#9fd3ff'), 0.5); return c; };
+      const pasar = m => { const c = m.clone(); c.transparent = true; c.opacity = this.opacidadFantasma; c.depthWrite = false; if (c.color) c.color.lerp(new THREE.Color(this.colorFantasma), 0.5); return c; };
       o.material = Array.isArray(o.material) ? o.material.map(pasar) : pasar(o.material);
     });
   }
@@ -172,6 +173,7 @@ export class Personaje {
     // inclinarse un poco hacia delante al correr
     if (H.Torso && c.enSuelo && c.modo === 'suelo') H.Torso.rotation.x += Math.min(0.12, s / 70);
   }
+  get visible() { return this.raiz.visible; }
   set visible(v) { this.raiz.visible = v; this.sombra.visible = v && !this.fantasma; }
 }
 

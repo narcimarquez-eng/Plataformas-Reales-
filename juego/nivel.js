@@ -78,7 +78,7 @@ export function mundoDeEscenario(E, esc) {
 }
 
 // Partida en una fase. Avisa de lo que pasa con alEvento(tipo, datos).
-// opts: { alEvento, habilidades: [...] }
+// opts: { alEvento, habilidades: [...], ayuda: al caer, vuelve al último suelo firme en vez de al punto de control }
 export class Partida {
   constructor(E, esc, opts) {
     opts = opts || {};
@@ -103,6 +103,7 @@ export class Partida {
     this.tiempo = 0; this.caidas = 0; this.terminada = false; this.cogidas = 0; this.gemasCogidas = 0;
     this.empezada = false;
     this.hoyos = crearDetectorHoyos(esc.juego && esc.juego.ruta);
+    this.ayuda = !!opts.ayuda; this.seguros = []; this.tSeguro = 0;
   }
   get totalMonedas() { return this.monedas.length; }
 
@@ -153,6 +154,7 @@ export class Partida {
         this.alEvento('control', k);
       }
     }
+    if (this.ayuda) this._apuntarSeguro(c, dt);
     if (this.meta && Math.hypot(this.meta.x - p.x, this.meta.z - p.z) < this.meta.radio && Math.abs(p.y - this.meta.y) < 4) {
       this.terminada = true;
       this.alEvento('meta', { tiempo: this.tiempo, monedas: this.cogidas, total: this.totalMonedas, caidas: this.caidas,
@@ -161,10 +163,28 @@ export class Partida {
     return ev;
   }
 
-  // Caer al agua o al vacío: vuelve al último punto de control (los potenciadores se pierden)
+  // Modo ayuda: cada 0,25 s, dónde se pisa suelo firme (no plataformas que se mueven o caen, ni más de 1 m por
+  // debajo del camino, que puede ser la cuesta de un hoyo). Se guardan los últimos 5 s.
+  _apuntarSeguro(c, dt) {
+    if ((this.tSeguro -= dt) > 0) return;
+    if (!c.enSuelo || c.modo !== 'suelo' || (c.plataforma && this.mundo.moviles.includes(c.plataforma))) return;
+    const m = this.hoyos && this.hoyos.ejeMin(c.pos.x, c.pos.z);
+    if (m != null && c.pos.y < m - 1) return;
+    this.tSeguro = 0.25;
+    this.seguros.push({ x: c.pos.x, z: c.pos.z, rumbo: c.rumbo, t: this.mundo.t });
+    if (this.seguros.length > 20) this.seguros.shift();
+  }
+  // Caer al agua o al vacío: vuelve al último punto de control (los potenciadores se pierden); en el modo ayuda, al
+  // suelo firme que se pisaba un segundo antes de caer
   caida(tipo) {
     this.caidas++;
-    const r = this.reaparicion;
+    let r = this.reaparicion;
+    if (this.ayuda && tipo !== 'menu' && this.seguros.length) {
+      const antes = this.seguros.filter(q => this.mundo.t - q.t >= 1);
+      const q = antes.length ? antes[antes.length - 1] : this.seguros[0];
+      r = { x: q.x, z: q.z, rumbo: q.rumbo, orden: this.reaparicion.orden };
+      this.seguros = [q];
+    }
     situar(this.cuerpo, this.mundo, r.x, r.z, r.rumbo);
     this.cuerpo.poten = {};
     this.alEvento('reaparece', { tipo, punto: r });

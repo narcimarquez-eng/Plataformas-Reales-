@@ -28,3 +28,16 @@ test('las fases no se parecen entre sí: comienzos, finales y cumbres variados',
   assert.ok(ini.size >= 5, `solo ${ini.size} comienzos distintos`);
   assert.deepEqual([...cum].sort(), ['meseta', 'mirador', 'pico']);
 });
+
+test('personajes: 4 abiertos al empezar; los demás se ganan con estrellas o gemas', async () => {
+  const { personajeAbierto, totales, DESBLOQUEOS } = await import('../juego/fases.js');
+  const indice = JSON.parse((await import('node:fs')).readFileSync(new URL('../personajes/indice.json', import.meta.url)));
+  const nuevo = { fases: {} };
+  assert.equal(indice.filter(p => personajeAbierto(nuevo, p.id)).length, 4);
+  for (const id of Object.keys(DESBLOQUEOS)) assert.ok(indice.some(p => p.id === id), `no existe ${id}`);
+  // todo conseguido: todos abiertos; las fases aleatorias no cuentan
+  const todo = { fases: Object.fromEntries(FASES.map(f => [f.id, { estrellas: 3, gemas: ['a', 'b', 'c'] }])) };
+  todo.fases['azar-prado-50-7'] = { estrellas: 3, gemas: ['x'] };
+  assert.deepEqual([totales(todo).estrellas, totales(todo).gemas], [75, 75]);
+  assert.ok(indice.every(p => personajeAbierto(todo, p.id)));
+});

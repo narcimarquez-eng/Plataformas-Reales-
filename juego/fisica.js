@@ -666,9 +666,10 @@ function pasoTirolina(c, e, mundo, dt, ev) {
 }
 
 // Coloca el cuerpo de pie en el suelo de un punto (salida o punto de control): en el terreno o en una plataforma
-// a ras de él, nunca encima de una que pase por arriba
-export function situar(c, mundo, x, z, rumbo) {
-  const s = sueloBajo(mundo, x, z, mundo.altura(x, z) + A.PELDANO);
+// a ras de él, nunca encima de una que pase por arriba. Con «y», el suelo que haya justo bajo esa altura (encima de
+// una plataforma, p. ej.)
+export function situar(c, mundo, x, z, rumbo, y) {
+  const s = sueloBajo(mundo, x, z, y != null ? y + 0.3 : mundo.altura(x, z) + A.PELDANO);
   c.pos.x = x; c.pos.z = z; c.pos.y = s.h;
   c.vel.x = c.vel.y = c.vel.z = 0;
   c.modo = 'suelo'; c.enSuelo = true; c.ySuelo = s.h; c.tBuffer = 0; c.saltando = false; c.tAire = 0;

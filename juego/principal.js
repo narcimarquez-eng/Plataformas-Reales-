@@ -12,13 +12,18 @@ import { Personaje } from './personaje.js';
 import { Sonido } from './sonido.js';
 import { Grabador, estadoFantasma } from './fantasma.js';
 import { Ambiente } from './ambiente.js';
-import { MUNDOS, FASES, NOMBRES, faseAleatoria, semillaAlAzar, nombreDificultad, fasePorId, opcionesFase, tiempoOro, leerProgreso, guardarProgreso, apuntarResultado, abierta, estrellasMundo, gemasMundo, leerFantasma, guardarFantasma } from './fases.js';
+import { Musica } from './musica.js';
+import { Efectos } from './efectos.js';
+import { Guia } from './guia.js';
+import { demostracion } from './ayuda.js';
+import { puedePantallaCompleta, enPantallaCompleta, comoApp, esIOS, ponerPantallaCompleta, alCambiarPantalla } from './pantalla.js';
+import { MUNDOS, FASES, NOMBRES, faseAleatoria, semillaAlAzar, nombreDificultad, fasePorId, opcionesFase, tiempoOro, leerProgreso, guardarProgreso, apuntarResultado, abierta, estrellasMundo, gemasMundo, leerFantasma, guardarFantasma, totales, personajeAbierto, textoRequisito } from './fases.js';
 
 const E = window.Escenario;
 const $ = id => document.getElementById(id);
 const tactil = esTactil();
 const progreso = leerProgreso();
-const ajustes = Object.assign({ calidad: 'auto', sonido: true, sensibilidad: 1, fps: false }, progreso.ajustes);
+const ajustes = Object.assign({ calidad: 'auto', sonido: true, sensibilidad: 1, fps: false, pantallaCompleta: tactil, musica: 0.5, vibracion: true, guia: true, ayuda: false }, progreso.ajustes);
 
 // --- Calidad: la hierba, las sombras y la resolución son lo que más pesa en un móvil ---
 const CALIDADES = {
@@ -60,17 +65,31 @@ if (Q.sombras) { escena.sol.shadow.mapSize.set(Q.sombras, Q.sombras); if (escena
 
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const sonido = new Sonido(); sonido.setMudo(!ajustes.sonido);
+const musica = new Musica(sonido); musica.setVolumen(ajustes.musica);
+// vibración del móvil (si lo deja el navegador y está en los ajustes)
+const vibrar = ms => { if (tactil && ajustes.vibracion && navigator.vibrate) navigator.vibrate(ms); };
 const controles = new Controles(renderer.domElement, { joystick: $('joystick'), palanca: $('palanca'), botonSalto: $('btn-salto'), botonAgachar: $('btn-agachar') });
 controles.sensibilidad = ajustes.sensibilidad;
 const personaje = new Personaje(scene);
 // el fantasma del récord: el mismo aldeano, translúcido
 const fantasma = new Personaje(scene); fantasma.hacerFantasma(); fantasma.visible = false;
-let personajes = [], datosFantasma = null, grabador = null;
+// el guía de «ver cómo se pasa»: verde y algo más visible
+const guiaFantasma = new Personaje(scene); guiaFantasma.hacerFantasma('#7dffb0', 0.5); guiaFantasma.visible = false;
+let demo = null, caidasTramo = 0;
+// Modo ayuda: más margen para saltar desde el borde y para el salto guardado (y en la partida, reaparecer en el último suelo firme)
+const AJ0 = { COYOTE: AJUSTES.COYOTE, BUFFER: AJUSTES.BUFFER };
+function aplicarAyuda() {
+  AJUSTES.COYOTE = ajustes.ayuda ? 0.22 : AJ0.COYOTE; AJUSTES.BUFFER = ajustes.ayuda ? 0.24 : AJ0.BUFFER;
+  if (partida) partida.ayuda = ajustes.ayuda;
+}
+let personajes = [], datosFantasma = null, grabador = null, guia = null;
 const ambiente = new Ambiente(scene, Q.escena === 'baja');
+const efectos = new Efectos(scene, Q.escena === 'baja');
 
 // --- Estado ---
 let estado = 'carga';          // carga | menu | jugando | pausa | fin
 let fase = null, esc = null, partida = null, camCtl = null;
+aplicarAyuda();
 let pantallaAnterior = 'inicio';
 
 // --- Pantallas ---
@@ -90,6 +109,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   sonido.activar(); sonido.clic();
   const ir = b.dataset.ir;
+  if (tactil && ir !== 'inicio' && ir !== 'ajustes') pantallaAlJugar();
   if (ir === 'atras') mostrar(estado === 'pausa' ? 'pausa' : 'inicio'); else mostrar(ir);
 });
 // el sonido solo se puede arrancar con un gesto
@@ -130,10 +150,13 @@ function elegirMundo(m) {
 }
 function pintarPersonajes() {
   const l = $('lista-personajes'); l.innerHTML = '';
+  const t = totales(progreso);
+  $('txt-totales').textContent = `★ ${t.estrellas}/${t.maxEstrellas} · 💎 ${t.gemas}/${t.maxGemas}`;
   for (const p of personajes) {
+    const abierto = personajeAbierto(progreso, p.id, t) || p.id === progreso.personaje;
     const b = document.createElement('button');
-    b.className = 'tarjeta' + (p.id === progreso.personaje ? ' elegido' : '');
-    b.innerHTML = `<img src="${p.miniatura}" alt="" loading="lazy"><span class="detalle">${p.nombre}</span>`;
+    b.className = 'tarjeta' + (p.id === progreso.personaje ? ' elegido' : '') + (abierto ? '' : ' cerrado'); b.disabled = !abierto;
+    b.innerHTML = `<img src="${p.miniatura}" alt="" loading="lazy"><span class="detalle">${abierto ? p.nombre : '🔒 ' + textoRequisito(p.id)}</span>`;
     b.onclick = async () => {
       sonido.clic(); progreso.personaje = p.id; guardarProgreso(progreso); pintarPersonajes();
       await cargarPersonaje();
@@ -172,6 +195,12 @@ function enlaceAleatoria(f) {
 function pintarAjustes() {
   $('sel-calidad').value = ajustes.calidad; $('chk-sonido').checked = ajustes.sonido;
   $('inp-sensibilidad').value = ajustes.sensibilidad; $('chk-fps').checked = ajustes.fps;
+  $('chk-pantalla').checked = ajustes.pantallaCompleta;
+  $('chk-guia').checked = ajustes.guia; $('chk-ayuda').checked = ajustes.ayuda;
+  $('inp-musica').value = ajustes.musica; $('chk-vibracion').checked = ajustes.vibracion;
+  $('campo-vibracion').hidden = !tactil || !navigator.vibrate;
+  $('campo-pantalla').hidden = !puedePantallaCompleta() || comoApp();
+  $('txt-pantalla-ios').hidden = puedePantallaCompleta() || comoApp() || !esIOS();
 }
 function guardarAjustes() { progreso.ajustes = ajustes; guardarProgreso(progreso); }
 $('sel-calidad').onchange = e => { ajustes.calidad = e.target.value; guardarAjustes(); location.reload(); };
@@ -180,6 +209,29 @@ $('inp-sensibilidad').oninput = e => { ajustes.sensibilidad = +e.target.value; c
 $('chk-fps').onchange = e => { ajustes.fps = e.target.checked; $('fps').hidden = !ajustes.fps; guardarAjustes(); };
 $('btn-borrar').onclick = () => { if (confirm('¿Borrar todas las estrellas y tiempos?')) { progreso.fases = {}; guardarProgreso(progreso); mostrar('inicio'); } };
 $('fps').hidden = !ajustes.fps;
+$('chk-ayuda').onchange = e => { ajustes.ayuda = e.target.checked; guardarAjustes(); aplicarAyuda(); };
+$('chk-guia').onchange = e => { ajustes.guia = e.target.checked; guardarAjustes(); };
+$('inp-musica').oninput = e => { ajustes.musica = +e.target.value; musica.setVolumen(ajustes.musica); guardarAjustes(); };
+$('chk-vibracion').onchange = e => { ajustes.vibracion = e.target.checked; guardarAjustes(); vibrar(30); };
+$('chk-pantalla').onchange = e => { ajustes.pantallaCompleta = e.target.checked; guardarAjustes(); ponerPantallaCompleta(ajustes.pantallaCompleta, tactil); };
+
+// --- Pantalla completa: botón ⛶ del marcador, tecla F y, si está en los ajustes, al ponerse a jugar ---
+function pintarBotonPantalla() {
+  $('btn-pantalla').hidden = !puedePantallaCompleta() || comoApp();
+  $('btn-pantalla').textContent = enPantallaCompleta() ? '🗗' : '⛶';
+  $('btn-pantalla').setAttribute('aria-label', enPantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa');
+}
+$('btn-pantalla').onclick = () => { sonido.clic(); ponerPantallaCompleta(!enPantallaCompleta(), tactil); };
+alCambiarPantalla(() => { pintarBotonPantalla(); setTimeout(ajustarTamano, 100); });
+addEventListener('keydown', e => {
+  if (e.code === 'KeyF' && !e.repeat && !(e.target instanceof HTMLInputElement)) ponerPantallaCompleta(!enPantallaCompleta(), false);
+});
+// (las peticiones solo valen dentro de un gesto: se piden al tocar «Jugar», una fase, «Continuar»…)
+function pantallaAlJugar() {
+  if (navigator.userActivation && !navigator.userActivation.isActive) return;   // (sin gesto, p. ej. al abrir ?fase=…)
+  if (ajustes.pantallaCompleta && !enPantallaCompleta()) ponerPantallaCompleta(true, tactil);
+}
+pintarBotonPantalla();
 
 // --- Carga ---
 function carga(txt, f) { $('txt-carga').textContent = txt; if (f != null) $('barra-carga').style.width = Math.round(f * 100) + '%'; }
@@ -190,6 +242,7 @@ async function cargarPersonaje() {
   if (!p) return;
   try { await personaje.cargar(loader, p.archivo); } catch (e) { console.error('No se pudo cargar el personaje', e); }
   fantasma.cargar(loader, p.archivo).catch(() => {});
+  guiaFantasma.cargar(loader, p.archivo).catch(() => {});
 }
 
 // Genera el nivel de una fase y lo dibuja
@@ -212,7 +265,8 @@ async function prepararFase(f) {
   esc.ambiente.hora = f.mundo.luz[0];
   escena.construir(esc);
   ponerHora(f.mundo.luz[0]);
-  ambiente.poner(f.mundo.bioma);
+  ambiente.poner(f.mundo.bioma); efectos.poner(f.mundo.bioma);
+  musica.poner(f.mundo.bioma, f.semilla);
   if (Q.sinPradera) escena.pradera.grupo.visible = false;
   // marcas del editor que no pintan nada en el juego
   for (const el of esc.elementos) if (el.tipo === 'inicio' || el.tipo === 'camara') { const o = escena.objetos.get(el.id); if (o) o.visible = false; }
@@ -232,12 +286,14 @@ async function empezarFase(f) {
   jugar();
 }
 function nuevaPartida() {
-  const p = new Partida(E, esc, { alEvento, habilidades: fase.mundo.habilidades });
+  const p = new Partida(E, esc, { alEvento, habilidades: fase.mundo.habilidades, ayuda: ajustes.ayuda });
+  demo = null; caidasTramo = 0; guiaFantasma.visible = false; $('btn-ver').hidden = true;
   for (const x of [...p.monedas, ...p.gemas, ...p.potenciadores, ...p.mundo.moviles]) { const o = escena.objetos.get(x.id); if (o) o.visible = true; }
   // las gemas ya cogidas en otra partida se ven translúcidas… y se pueden volver a coger (cuentan una vez)
   datosFantasma = leerFantasma(fase.id);
   grabador = new Grabador();
   fantasma.visible = false;
+  guia = new Guia(esc.juego && esc.juego.ruta); guia.reiniciar(p.cuerpo.pos);
   return p;
 }
 function reiniciarPartida() {
@@ -257,6 +313,7 @@ function jugar() {
     return;
   }
   estado = 'jugando';
+  pantallaAlJugar(); musica.nivel(1);
   $('hud').hidden = false; $('tactil').hidden = !tactil;
   controles.soltarTodo();
   actualizarHud(true);
@@ -264,10 +321,26 @@ function jugar() {
 }
 function pausar() {
   if (estado !== 'jugando') return;
-  estado = 'pausa'; controles.soltarTodo(); $('tactil').hidden = true; mostrar('pausa');
+  estado = 'pausa'; controles.soltarTodo(); $('tactil').hidden = true; mostrar('pausa'); musica.nivel(0.6, true);
 }
 $('btn-pausa').onclick = () => { sonido.clic(); pausar(); };
 $('btn-continuar').onclick = () => { sonido.clic(); jugar(); };
+// «Ver cómo se pasa»: el bot juega el tramo desde aquí (o desde el punto de control) y se ve como un fantasma verde
+function verComoSePasa() {
+  const c = partida.cuerpo;
+  const d = demostracion(E, esc, fase.mundo.habilidades,
+    { x: c.pos.x, y: c.pos.y, z: c.pos.z, rumbo: c.rumbo, t: partida.mundo.t, orden: partida.reaparicion.orden || 0, enSuelo: c.enSuelo }, partida.reaparicion);
+  $('btn-ver').hidden = true;
+  if (!d) { aviso('Este tramo no sé enseñártelo 😅', 2); return; }
+  // si empieza en el punto de control, el jugador va allí
+  if (d.desdeControl && Math.hypot(c.pos.x - partida.reaparicion.x, c.pos.z - partida.reaparicion.z) > 3) {
+    partida.caida('menu'); partida.caidas--; camCtl.colocar(partida.cuerpo); personaje.reiniciar(); guia.reiniciar(partida.cuerpo.pos);
+  }
+  demo = d; caidasTramo = 0;
+  aviso('👻 Sigue al fantasma verde', 2.2);
+}
+$('btn-ver').onclick = () => { sonido.clic(); verComoSePasa(); };
+$('btn-ver-pausa').onclick = () => { sonido.clic(); jugar(); verComoSePasa(); };
 $('btn-control').onclick = () => { sonido.clic(); partida.caida('menu'); partida.caidas--; jugar(); };
 $('btn-reiniciar').onclick = () => { sonido.clic(); reiniciarPartida(); jugar(); };
 $('btn-salir').onclick = () => { sonido.clic(); salirAMenu(fase && fase.aleatoria ? 'aleatoria' : 'fases'); };
@@ -286,7 +359,7 @@ $('btn-siguiente').onclick = () => {
   if (sig) { mundoElegido = sig.mundo; empezarFase(sig); } else salirAMenu('mundos');
 };
 function salirAMenu(p) {
-  estado = 'menu'; $('hud').hidden = true; $('tactil').hidden = true;
+  estado = 'menu'; $('hud').hidden = true; $('tactil').hidden = true; musica.nivel(0.55);
   if (p === 'fases') elegirMundo(fase ? fase.mundo : mundoElegido); else mostrar(p);
 }
 addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
@@ -296,15 +369,16 @@ let tAviso = 0;
 function aviso(txt, dur = 1.6) { $('aviso').textContent = txt; $('aviso').classList.add('ver'); tAviso = dur; }
 function alEvento(tipo, d) {
   switch (tipo) {
-    case 'salto': case 'salto_pared': sonido.salto(); break;
+    case 'salto': sonido.salto(); if (d.pos.y - d.ySuelo < 0.3) efectos.polvo(d.pos.x, d.ySuelo, d.pos.z, 0.15); break;
+    case 'salto_pared': sonido.salto(); break;
     case 'salto_largo': sonido.salto(); sonido.desliza(); break;
     case 'voltereta': case 'doble_salto': sonido.voltereta(); break;
     case 'impulso': sonido.planeo(); sonido.salto(); break;
     case 'pared': sonido.pared(); break;
     case 'borde': case 'escalera': sonido.agarre(); break;
     case 'trepa': sonido.brazada(); break;
-    case 'rebote': sonido.rebote(); break;
-    case 'chapuzon': sonido.chapuzon(); break;
+    case 'rebote': sonido.rebote(); vibrar(25); break;
+    case 'chapuzon': sonido.chapuzon(); efectos.chapuzon(d.pos.x, d.pos.y + 0.6, d.pos.z); break;
     case 'sale_agua': sonido.brazada(); break;
     case 'desliza': sonido.desliza(); break;
     case 'planeo': sonido.planeo(); break;
@@ -312,6 +386,7 @@ function alEvento(tipo, d) {
     case 'hoyo': sonido.caida(); break;
     case 'gema': {
       sonido.gema(); aviso(`💎 Gema ${partida.gemasCogidas}/${partida.gemas.length}`);
+      efectos.gema(d.x, d.y, d.z); vibrar([20, 40, 30]);
       const o = escena.objetos.get(d.id); if (o) o.visible = false;
       break;
     }
@@ -321,9 +396,15 @@ function alEvento(tipo, d) {
       break;
     }
     case 'potenciador_vuelve': { const o = escena.objetos.get(d.id); if (o) o.visible = true; break; }
-    case 'aterriza': { sonido.aterriza(d.vyAterrizaje < -14); personaje.aterriza(d.vyAterrizaje); break; }
+    case 'aterriza': {
+      const v = -(d.vyAterrizaje || 0), f = Math.max(0, Math.min(1, (v - 5) / 15));
+      sonido.aterriza(v > 14); personaje.aterriza(d.vyAterrizaje);
+      if (v > 4 && d.modo !== 'nado') efectos.polvo(d.pos.x, d.pos.y, d.pos.z, f);
+      if (v > 14) { camCtl.sacudir(0.08 + 0.12 * f); vibrar(Math.round(15 + 30 * f)); }
+      break;
+    }
     case 'moneda': {
-      sonido.moneda();
+      sonido.moneda(); efectos.moneda(d.x, d.y, d.z); vibrar(8);
       const o = escena.objetos.get(d.id); if (o) o.visible = false;
       $('hud-monedas').classList.remove('pulso'); void $('hud-monedas').offsetWidth; $('hud-monedas').classList.add('pulso');
       break;
@@ -334,20 +415,24 @@ function alEvento(tipo, d) {
       if (d.tipo === 'menu') break;
       $('fundido').classList.add('negro');
       setTimeout(() => { $('fundido').classList.remove('negro'); }, 280);
-      camCtl.colocar(partida.cuerpo); personaje.reiniciar();
+      camCtl.colocar(partida.cuerpo); personaje.reiniciar(); guia.reiniciar(partida.cuerpo.pos);
+      if (++caidasTramo >= 3 && !demo) $('btn-ver').hidden = false;
       aviso(d.tipo === 'agua' ? '¡Al agua!' : d.tipo === 'hoyo' ? '¡Sin salida!' : '¡Cuidado!', 1.2);
       if (navigator.vibrate) navigator.vibrate(60);
       break;
     }
-    case 'control': sonido.control(); aviso(`Punto de control ${d.orden}/${partida.controles.length}`); break;
+    case 'control': caidasTramo = 0; $('btn-ver').hidden = true; sonido.control(); efectos.confeti(d.x, d.y, d.z); vibrar(30); aviso(`Punto de control ${d.orden}/${partida.controles.length}`); break;
     case 'meta': terminar(d); break;
   }
 }
 function terminar(r) {
-  sonido.meta(); personaje.celebrar();
+  sonido.meta(); personaje.celebrar(); musica.nivel(0.25); vibrar([40, 60, 40, 60, 80]);
   const n = estrellas(r, fase);
+  const antes = totales(progreso);
   const record = apuntarResultado(progreso, fase.id, { estrellas: n, tiempo: r.tiempo, monedas: r.monedas, gemas: r.gemas, totalGemas: r.totalGemas });
   if (record && grabador) { grabador.grabar(partida.cuerpo, r.tiempo + 1); guardarFantasma(fase.id, grabador.datos(r.tiempo, progreso.personaje)); }
+  const despues = totales(progreso);
+  const nuevos = personajes.filter(p => !personajeAbierto(progreso, p.id, antes) && personajeAbierto(progreso, p.id, despues));
   setTimeout(() => {
     estado = 'fin'; $('tactil').hidden = true; $('hud').hidden = true;
     $('fin-titulo').textContent = fase.aleatoria ? `¡Fase aleatoria de ${fase.mundo.nombre} superada!` : `¡${fase.mundo.nombre} ${fase.numero} superada!`;
@@ -357,10 +442,12 @@ function terminar(r) {
       <span>🪙 Monedas</span><span class="v">${r.monedas}/${r.total}</span>
       ${r.totalGemas ? `<span>💎 Gemas</span><span class="v">${r.gemas.length}/${r.totalGemas}</span>` : ''}
       <span>Caídas</span><span class="v">${r.caidas}</span>${record ? '<span class="record">¡Nuevo récord!</span>' : ''}
+      ${nuevos.map(p => `<span class="record">🎉 Nuevo personaje: ${p.nombre}</span>`).join('')}
       ${fase.aleatoria ? `<span>🎲 Semilla</span><span class="v">${fase.semilla} · ${nombreDificultad(fase.dificultad)}</span>` : ''}`;
     $('btn-siguiente').hidden = !fase.aleatoria && !FASES[FASES.indexOf(fase) + 1];
     $('btn-siguiente').textContent = fase.aleatoria ? '🎲 Otra fase aleatoria' : 'Siguiente fase ▶';
     $('btn-fin-salir').textContent = fase.aleatoria ? '🎲 Cambiar opciones' : '☰ Fases';
+    musica.nivel(0.55);
     $('btn-compartir').hidden = !fase.aleatoria; $('btn-compartir').textContent = '🔗 Copiar enlace de esta fase';
     mostrar('fin');
   }, 1600);
@@ -376,6 +463,22 @@ function actualizarHud(forzar) {
   $('hud-gemas').hidden = !partida.gemas.length;
   $('txt-gemas').textContent = `${partida.gemasCogidas}/${partida.gemas.length}`;
   $('hud-poten').hidden = !poten; $('hud-poten').textContent = poten ? '✨ ' + poten : '';
+}
+
+// Flecha del camino: hacia dónde sigue la ruta, vista desde la cámara, y los metros que quedan.
+// Casi transparente mientras se avanza bien; se ve del todo si se va en otra dirección o se está parado un rato.
+let guiaTxt = '';
+function actualizarGuia(dt) {
+  const el = $('hud-guia');
+  if (!ajustes.guia || !guia) { el.hidden = true; return; }
+  const g = guia.actualizar(partida.cuerpo.pos, dt); el.hidden = !g; if (!g) return;
+  const p = partida.cuerpo.pos, dx = g.objetivo.x - p.x, dz = g.objetivo.z - p.z, yaw = camCtl.yaw;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
+  const a = Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz);
+  $('guia-flecha').style.transform = `rotate(${a.toFixed(2)}rad)`;
+  const t = g.restante > 15 ? `${Math.round(g.restante / 5) * 5} m` : '¡Meta!';
+  if (t !== guiaTxt) { $('txt-guia').textContent = t; guiaTxt = t; }
+  el.classList.toggle('ver', Math.abs(a) > 1.1 || g.parado > 7);
 }
 
 // Plataformas que caen: el dibujo sigue a la física (las que se mueven las anima Mundos- con el reloj de la partida)
@@ -464,6 +567,7 @@ function bucle(ahora) {
     }
     sonidoPasos(dt);
     actualizarHud();
+    actualizarGuia(dt);
     luzDinamica();
   } else if (estado === 'pausa' && ent.pausa) jugar();
   if (partida) {
@@ -479,11 +583,19 @@ function bucle(ahora) {
     const ef = datosFantasma && partida.empezada && estado === 'jugando' ? estadoFantasma(datosFantasma, partida.tiempo) : null;
     fantasma.visible = !!ef && !ef.terminado;
     if (ef) fantasma.actualizar(dt, ef, ef.pos.y, AJUSTES.V_SALTO);
+    // guía de «ver cómo se pasa», a la hora del mundo en que se calculó
+    const eg = demo && estado !== 'menu' ? estadoFantasma(demo, partida.mundo.t - demo.t0) : null;
+    if (demo && (!eg || eg.terminado)) demo = null;
+    const verGuia = !!(eg && !eg.terminado);
+    guiaFantasma.visible = verGuia;
+    if (verGuia) guiaFantasma.actualizar(dt, eg, eg.pos.y, AJUSTES.V_SALTO);
     escena.setFoco(c.pos.x, c.pos.z, Q.radioSombra || 40);
   }
   if (tAviso > 0) { tAviso -= dt; if (tAviso <= 0) $('aviso').classList.remove('ver'); }
   escena.actualizar(dt, camara);
   ambiente.actualizar(dt, camara);
+  efectos.actualizar(dt);
+  musica.actualizar();
   renderer.render(scene, camara);
   vigilarRendimiento(dt);
   if (ajustes.fps) { tFps += dt; nFps++; if (tFps > 0.5) { $('fps').textContent = `${Math.round(nFps / tFps)} fps · ${renderer.info.render.calls} dibujos · ×${pixelRatio.toFixed(2)}`; tFps = 0; nFps = 0; } }
@@ -500,6 +612,10 @@ function ajustarTamano() {
 addEventListener('resize', ajustarTamano);
 
 // --- Arranque ---
+// caché de los archivos (sw.js): la segunda vez carga al momento, y se puede jugar sin conexión a lo ya visitado
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('Sin caché de archivos:', e.message));
+}
 (async () => {
   ajustarTamano();
   const ayuda = tactil
@@ -523,12 +639,14 @@ addEventListener('resize', ajustarTamano);
   await cargaPersonaje;
   requestAnimationFrame(bucle);
   if (pedida) { $('pantalla-carga').hidden = true; jugar(); }
-  else { estado = 'menu'; mostrar('inicio'); }
+  else { estado = 'menu'; mostrar('inicio'); musica.nivel(0.55); }
   // Gancho para las pruebas (tools/probar-navegador.mjs): avanza la simulación «segundos» con una entrada fija,
   // sin depender de los fps del navegador (sin GPU, Chromium dibuja a ~1 fps)
   window.__juego = {
     partida: () => partida, estado: () => estado, fase: () => fase, esc: () => esc, renderer, escena, camara, controles,
     congelar(v) { congelado = !!v; },
+    // estado de las ayudas y la música (pruebas)
+    extra: () => ({ demo: !!demo, guia: !$('hud-guia').hidden, guiaTxt: $('txt-guia').textContent, musica: musica.tema && musica.tema.bpm, verPausa: !$('btn-ver-pausa').hidden, guiaVisible: [guiaFantasma.raiz.visible, !!guiaFantasma.modelo, demo && +(partida.mundo.t - demo.t0).toFixed(1), demo && demo.tiempo], guiaPos: guiaFantasma.raiz.position.toArray().map(v => +v.toFixed(1)), jugador: partida.cuerpo.pos }),
     // lleva al personaje a un punto (para las capturas de los elementos)
     situar(x, z, rumbo) { situar(partida.cuerpo, partida.mundo, x, z, rumbo); camCtl.colocar(partida.cuerpo); },
     simular(ent, segundos) {
