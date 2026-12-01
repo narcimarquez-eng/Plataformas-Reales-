@@ -54,8 +54,13 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **Murallas** (Mundos-, opción `castillos`, parte 1 de 3; [capturas](docs/capturas/murallas.jpg)): en cada fase,
   una muralla sobre un barranco: se pasa bajo el arco de su puerta, se sube por una escalera de piedra, se recorre el
   adarve entre parapetos, se salta un tramo roto y se va de torre en torre (cada una más alta) hasta el otro lado.
-  Piedra de cada mundo; en la nieve, con nieve en las almenas. Pendiente: el castillo de la meta con su interior
-  (puente levadizo, rastrillos) y castillos de decorado.
+  Piedra de cada mundo; en la nieve, con nieve en las almenas.
+- **Castillo en la meta e interiores** (Mundos-, castillos parte 2; [capturas](docs/capturas/castillo.jpg)): cada fase
+  acaba en un castillo: puerta con rastrillo, patio (con algún bicho de guardia) y torre del homenaje, que se sube por
+  una escalera y repisas en zigzag hasta la meta, arriba. Por el camino, pasillos de sillería con antorchas, salas con
+  un foso y su puente levadizo, y rastrillos que suben y bajan con su ritmo. Rastrillos y puente son de la física (se
+  mueven con `Escenario.estadoMecanismo`): cerrado no se pasa, alzado no se pisa; el bot espera a que estén abiertos
+  el rato de cruzar. Pendiente: castillos y ruinas de decorado.
 - **Rulo, el armadillo** (personaje propio; [capturas](docs/capturas/armadillo.jpg)): modelado y animado con
   Blender por `tools/personajes/armadillo.py` (por piezas, como los enemigos; ~250 KB). Tiene la habilidad *rodar*:
   agachándose mientras anda se hace bola, rueda hasta 15 m/s (corriendo se va a 8,5), acelera cuesta abajo, se dirige

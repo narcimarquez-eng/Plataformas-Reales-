@@ -1,7 +1,7 @@
 {
   "repositorio": "narcimarquez-eng/Mundos-",
   "rama": "claude/plataformas-juego",
-  "commit": "89695df7605bb305f7229cdb5496636149683775",
-  "copiado": "2026-12-01T16:44:18Z",
+  "commit": "8b5c9c262ba0ed0d429415e2f60c18720117b906",
+  "copiado": "2026-12-01T17:06:22Z",
   "nota": "js/, assets/ y glb/ son copia de Mundos-: no se editan aquí, se actualizan con tools/actualizar-mundos.sh"
 }

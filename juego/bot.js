@@ -72,7 +72,7 @@ export function planDeRuta(juego, mundo, opts = {}) {
     const ant = saltos[k - 1], sig = saltos[k + 1];
     const primero = !ant || d2(ant.hasta, sl.desde) > 8, ultimo = !sig || d2(sig.desde, sl.hasta) > 8;
     // (los saltos de los elementos nuevos —móviles, trampolines, géiseres, tirolinas, nado— vienen bien medidos)
-    const clasico = !['moviles', 'trampolin', 'geiser', 'tirolina', 'nado', 'tejados', 'gema', 'acceso', 'andamio', 'apilado', 'prueba', 'andar', 'obstaculo'].includes(sl.tipo);
+    const clasico = !['moviles', 'trampolin', 'geiser', 'tirolina', 'nado', 'tejados', 'gema', 'acceso', 'andamio', 'apilado', 'prueba', 'andar', 'obstaculo', 'rastrillo', 'puente_levadizo'].includes(sl.tipo);
     if (clasico && primero && !plataformaDe(mundo, sl.desde) && !firme(sl.desde)) { const q = ejeCerca(sl.desde, sAnt, -1); if (q) sl = Object.assign({}, sl, { desde: q, corregido: true }); }
     if (clasico && ultimo && !plataformaDe(mundo, sl.hasta) && !firme(sl.hasta)) { const q = ejeCerca(sl.hasta, sAnt, 1); if (q) sl = Object.assign({}, sl, { hasta: q, corregido: true }); }
     const s0 = sDe(sl.desde, sAnt);
@@ -112,6 +112,14 @@ export function planDeRuta(juego, mundo, opts = {}) {
       const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1, n = Math.max(1, Math.round(l / 2));
       // (en un pasillo estrecho, cada punto se pisa: si no, se cortan las esquinas contra la pared)
       for (let k = 0; k <= n; k++) P.push({ x: sl.desde.x + dx * k / n, z: sl.desde.z + dz * k / n, y: sl.desde.y + (sl.hasta.y - sl.desde.y) * k / n, tipo: 'eje', ...(sl.preciso ? { cerca: 0.35 } : {}) });
+      return;
+    }
+    // castillo: rastrillo o puente levadizo: se espera delante a que esté abierto (o tendido) el rato de cruzar, y se anda
+    if (sl.tipo === 'rastrillo' || sl.tipo === 'puente_levadizo') {
+      const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1, n = Math.max(1, Math.round(l / 2));
+      P.push({ x: sl.desde.x - dx / l * 0.6, z: sl.desde.z - dz / l * 0.6, y: sl.desde.y, tipo: 'carrera', espera: sl });
+      for (let k = 0; k <= n; k++) P.push({ x: sl.desde.x + dx * k / n, z: sl.desde.z + dz * k / n, y: sl.desde.y + (sl.hasta.y - sl.desde.y) * k / n, tipo: 'eje' });
+      P.push({ x: sl.hasta.x + dx / l * 1, z: sl.hasta.z + dz / l * 1, y: sl.hasta.y, tipo: 'eje' });
       return;
     }
     // saltar un obstáculo en mitad de una plataforma (cajas en una cinta): carrerilla corta, salto y caer al otro lado
@@ -225,6 +233,9 @@ export function planDeRuta(juego, mundo, opts = {}) {
     s = Math.max(s, m.s1 + 3);   // y vuelta al eje un poco después del hueco (no en su borde, ni en línea recta al siguiente salto: puede cruzar agua)
   }
   ejeHasta(ruta.length);
+  // (con castillo, la meta arriba de la torre del homenaje: el último punto)
+  const mc = juego.castillo && juego.castillo.meta;
+  if (mc) P.push({ x: mc.x, z: mc.z, y: mc.y, tipo: 'eje' });
   return P;
 }
 

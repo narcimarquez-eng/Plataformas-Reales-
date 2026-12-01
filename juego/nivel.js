@@ -49,6 +49,20 @@ export function mundoDeEscenario(E, esc, extra = {}) {
       forma: 'caja', alero: s.forma === 'dos_aguas' ? num(s.alero, s.arriba) : undefined, rampa: s.forma === 'rampa',
       atravesable: !!s.atravesable, estilo: s.atravesable ? 'madera' : 'tejado' });
   }
+  // mecanismos del castillo (esc.juego.mecanismos, con Escenario.estadoMecanismo):
+  //   rastrillo: una reja de lado a lado del paso, de la punta (estado.abajo) hasta arriba del arco
+  //   puente levadizo: el tablero (de la bisagra, en el borde de allá, hacia −Z local) solo está tendido (casi)
+  for (const m of (esc.juego && esc.juego.mecanismos) || []) {
+    const r = (m.rotY || 0) * RAD;
+    if (m.clase === 'rastrillo') {
+      plataformas.push({ id: m.id, x: m.x, z: m.z, rot: r, ancho: m.ancho, fondo: m.grosor || 0.3, arriba: m.suelo + (m.alto || 4) + 0.6, abajo: m.suelo, forma: 'caja', estilo: 'rastrillo', noEmpuja: true,
+        anim: (p, t) => { p.abajo = E.estadoMecanismo(m, t).abajo; } });
+    } else if (m.clase === 'puente' && m.bisagra) {
+      const L = m.largo || 5, cx = m.bisagra.x - Math.sin(r) * L / 2, cz = m.bisagra.z - Math.cos(r) * L / 2;
+      plataformas.push({ id: m.id, x: cx, z: cz, rot: r, ancho: m.ancho, fondo: L, arriba: m.bisagra.y, abajo: m.bisagra.y - 0.4, forma: 'caja', estilo: 'puente', noEmpuja: true,
+        anim: (p, t) => { p.oculta = E.estadoMecanismo(m, t).angulo > 12; } });
+    }
+  }
   // rampas sueltas (elemento «rampa» de Mundos-: ancho × largo, sube hacia +z local hasta «alto»)
   const yaSolidos = new Set(((esc.juego && esc.juego.solidos) || []).map(s => s.id));
   for (const e of de('rampa').filter(e => !yaSolidos.has(e.id))) {
@@ -149,6 +163,9 @@ export class Partida {
     const meta = els.find(e => e.tipo === 'meta');
     // la meta cuenta al pasar bajo el arco (no en todo su ancho: con el mundo pequeño, los desvíos pasan cerca)
     this.meta = meta && { id: meta.id, x: meta.x, z: meta.z, y: E.alturaEn(esc, meta.x, meta.z), radio: Math.min(4, Math.max(3, (meta.props.ancho || 12) / 2)) };
+    // (con castillo, la meta está arriba de la torre del homenaje)
+    const mc = esc.juego && esc.juego.castillo && esc.juego.castillo.meta;
+    if (this.meta && mc) Object.assign(this.meta, { x: mc.x, z: mc.z, y: mc.y, radio: 2.5 });
     this.monedas = els.filter(e => e.tipo === 'moneda').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + (e.props.tam || 1), cogida: false }));
     this.gemas = els.filter(e => e.tipo === 'gema').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + (e.props.tam || 1), cogida: false }));
     this.potenciadores = els.filter(e => e.tipo === 'potenciador').map(e => ({ id: e.id, x: e.x, z: e.z, y: alto(e) + 1, tipo: e.props.tipo || 'velocidad', duracion: num(e.props.duracion, 12), tVuelve: 0 }));
@@ -165,13 +182,30 @@ export class Partida {
     // el recorrido para el bot: el de Mundos-, o en el laboratorio una recta por andenes y platós con los caminos de
     // cada prueba como saltos
     this.juego = esc.juego;
-    // con platós de Mundos-: los caminos de las pruebas, como saltos en su sitio del recorrido
-    if (this.pruebas.length && !lab) {
+    // mecanismos del castillo (rastrillos y puentes levadizos): para el bot, un «paso» que espera a que esté abierto
+    // (o tendido) el rato que se tarda en cruzar, y luego se anda
+    const mecs = (esc.juego && esc.juego.mecanismos) || [];
+    const abiertoDurante = (m, t0, dur) => { for (let t = t0; t <= t0 + dur; t += 0.1) if (!E.estadoMecanismo(m, t).paso) return false; return true; };
+    for (const sl of (esc.juego && esc.juego.saltos) || []) if (sl.tipo === 'puente_levadizo') {
+      const m = mecs.find(q => q.id === sl.mecanismo);
+      if (m) sl.listo = t => abiertoDurante(m, t, sl.distancia / 4 + 1.2);
+    }
+    const pasosRastrillo = [];
+    if (!lab && esc.juego && esc.juego.ruta) for (const m of mecs.filter(q => q.clase === 'rastrillo')) {
+      const R = esc.juego.ruta, a = R[Math.max(0, Math.floor(m.s) - 2)], b = R[Math.min(R.length - 1, Math.ceil(m.s) + 2)];
+      if (!a || !b || a.y == null || b.y == null) continue;
+      const sl = { tipo: 'rastrillo', mecanismo: m.id, desde: { x: a.x, y: a.y, z: a.z }, hasta: { x: b.x, y: b.y, z: b.z }, distancia: Math.hypot(b.x - a.x, b.z - a.z), subida: b.y - a.y };
+      sl.listo = t => abiertoDurante(m, t, sl.distancia / 4 + 1.2);
+      pasosRastrillo.push([m.s - 2, sl]);
+    }
+    // con platós de Mundos-: los caminos de las pruebas, como saltos en su sitio del recorrido (y los rastrillos)
+    if ((this.pruebas.length || pasosRastrillo.length) && !lab) {
       const R = esc.juego.ruta, sDe = q => { let m = 0, md = Infinity; for (const r of R) { const dd = Math.hypot(r.x - q.x, r.z - q.z); if (dd < md) { md = dd; m = r.s; } } return m; };
       // (los de Mundos- en su orden: la clave no baja nunca, p. ej. en las cajas apiladas de una entrada)
       let sMax = -Infinity;
       const todos = esc.juego.saltos.map((sl, k) => [(sMax = Math.max(sMax, sDe(sl.desde))) + k * 1e-6, sl]);
       for (const pr of this.pruebas) pr.camino.forEach((sl, k) => todos.push([pr.plato.s0 + 1 + k * 0.01 + sDe(sl.desde) * 0, sl]));
+      todos.push(...pasosRastrillo);
       todos.sort((a, b) => a[0] - b[0]);
       this.juego = Object.assign({}, esc.juego, { saltos: todos.map(t => t[1]) });
     }

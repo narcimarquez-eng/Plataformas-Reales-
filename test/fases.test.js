@@ -17,16 +17,17 @@ test('fase aleatoria: id, dificultad acotada y nivel generado con el bioma y las
   assert.deepEqual(esc.juego.habilidades, MUNDOS[2].nivel);
 });
 
-test('las fases no se parecen entre sí: comienzos, finales y cumbres variados', () => {
-  const ini = new Set(), fin = new Set(), cum = new Set();
+test('las fases no se parecen entre sí: comienzos y finales variados; todas acaban en un castillo', () => {
+  const ini = new Set(), fin = new Set();
   for (const f of FASES) {
     const T = E.crear(opcionesFase(f)).juego.tramos;
     const duros = T.filter(t => t.tipo !== 'llano' && t.tipo !== 'tejados').map(t => t.tipo);
-    ini.add(duros.slice(0, 2).join('>')); fin.add(duros.slice(-3).join('>')); cum.add(T.at(-1).cumbre);
+    ini.add(duros.slice(0, 2).join('>')); fin.add(duros.slice(-4, -1).join('>'));
   }
   assert.ok(fin.size >= 10, `solo ${fin.size} finales distintos en ${FASES.length} fases`);
   assert.ok(ini.size >= 5, `solo ${ini.size} comienzos distintos`);
-  assert.deepEqual([...cum].sort(), ['meseta', 'mirador', 'pico']);
+  // (con castillos, la cumbre de cada fase es un castillo con la meta arriba de la torre del homenaje)
+  for (const f of FASES) assert.equal(E.crear(opcionesFase(f)).juego.tramos.at(-1).tipo, 'castillo', f.id);
 });
 
 test('personajes: 5 abiertos al empezar (4 aldeanos y el armadillo); los demás se ganan con estrellas o gemas', async () => {

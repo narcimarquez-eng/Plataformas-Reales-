@@ -209,13 +209,16 @@ export function patrullasExtra(esc) {
   }
   const libre = q => lejosDe.every(([p, r]) => Math.hypot(p.x - q.x, p.z - q.z) >= r);
   const tramoDe = s => (j.tramos || []).find(t => s >= t.s0 && s <= t.s1);
-  // huecos: tramos de ruta con suelo, en llano o rampa (no tejados ni pasos), con todos sus puntos libres
+  // huecos: tramos de ruta con suelo, en llano o rampa (no tejados ni pasos), con todos sus puntos libres; también el
+  // patio del castillo (de guardia)
+  const cast = esc.juego && esc.juego.tramos && esc.juego.tramos.find(t => t.tipo === 'castillo' && t.patio);
+  const vale = (t, s) => t && (t.tipo === 'llano' || t.tipo === 'rampa' || (t === cast && s >= cast.patio[0] + 1 && s <= cast.patio[1] - 1));
   const cand = [];
   for (let i = 15; i + 10 < R.length; i++) {
-    const t = tramoDe(R[i].s); if (!t || !(t.tipo === 'llano' || t.tipo === 'rampa')) continue;
+    const t = tramoDe(R[i].s); if (!vale(t, R[i].s)) continue;
     const largo = 4 + (hash(semillaDe(esc) + ':' + i) % 3);
     let ok = true;
-    for (let k = i; k <= i + largo && ok; k++) { const q = R[k], tk = tramoDe(q.s); ok = q.y != null && tk && (tk.tipo === 'llano' || tk.tipo === 'rampa') && libre(q); }
+    for (let k = i; k <= i + largo && ok; k++) { const q = R[k], tk = tramoDe(q.s); ok = q.y != null && vale(tk, q.s) && libre(q); }
     if (ok) cand.push([i, i + largo]);
   }
   const elegidos = [];
