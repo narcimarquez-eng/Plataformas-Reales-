@@ -81,6 +81,14 @@ export function mundoDeEscenario(E, esc, extra = {}) {
   });
 }
 
+// Sin la feria que Mundos- pone alrededor de cada plató (gradas con público, banderines, focos y arco): las pruebas
+// van con el aspecto del resto del mundo
+const FERIA = ['grada', 'banderines', 'foco', 'arco'];
+export function quitarFeria(esc) {
+  esc.elementos = esc.elementos.filter(e => !(e.tipo === 'adorno' && FERIA.includes(e.props && e.props.tipo)));
+  return esc;
+}
+
 // Partida en una fase. Avisa de lo que pasa con alEvento(tipo, datos).
 // opts: { alEvento, habilidades: [...], ayuda: al caer, vuelve al último suelo firme en vez de al punto de control }
 export class Partida {
@@ -124,7 +132,7 @@ export class Partida {
         for (const lado of [-1, 1]) for (let k = 0; k < n; k++) {
           const q = en(-U + largo * (k + 0.5), lado * V);
           if (camino.some(r => Math.hypot(r.x - q.x, r.z - q.z) < 1.6)) continue;
-          pr.muros.push({ id: `${pl.id}:valla${lado > 0 ? 'i' : 'd'}${k}`, ...q, rot, ancho: 0.4, fondo: largo + 0.02, arriba: pl.y + 7, abajo: pl.nivel - 2, forma: 'caja', estilo: 'valla' });
+          pr.muros.push({ id: `${pl.id}:valla${lado > 0 ? 'i' : 'd'}${k}`, ...q, rot, ancho: 0.4, fondo: largo + 0.02, arriba: pl.y + 2.4, abajo: pl.nivel - 2, forma: 'caja', estilo: 'valla' });
         }
         extra.plataformas.push(...pr.muros);
       }

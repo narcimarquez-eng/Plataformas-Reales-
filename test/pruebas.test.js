@@ -10,12 +10,12 @@ import { FASES, opcionesFase } from '../juego/fases.js';
 const E = createRequire(import.meta.url)('../js/escenario-core.js');
 const esc = E.crear(opcionesFase(FASES[0]));
 
-test('hay 12 pruebas de cuatro familias', () => {
-  assert.equal(NOMBRES_PRUEBA.length, 12);
-  assert.deepEqual([...new Set(Object.values(PRUEBAS).map(p => p.familia))].sort(), ['agua', 'empujon', 'puertas', 'ritmo']);
+test('hay 14 pruebas de cinco familias (con cuevas y pasos estrechos)', () => {
+  assert.equal(NOMBRES_PRUEBA.length, 14);
+  assert.deepEqual([...new Set(Object.values(PRUEBAS).map(p => p.familia))].sort(), ['agua', 'cueva', 'empujon', 'puertas', 'ritmo']);
 });
 
-test('el bot pasa las 12 pruebas en las tres dificultades', () => {
+test('el bot pasa las 14 pruebas en las tres dificultades', () => {
   const mal = []; let caidas = 0;
   for (const n of NOMBRES_PRUEBA) for (const d of [0, 0.5, 1]) {
     const ev = [];
@@ -25,7 +25,7 @@ test('el bot pasa las 12 pruebas en las tres dificultades', () => {
     if (!r.llega) mal.push(`${n} (${d}): no llega`);
     if (!ev.includes('prueba') || !ev.includes('prueba_hecha')) mal.push(`${n} (${d}): sin avisos de prueba`);
   }
-  console.log(`   caídas en 36 pruebas: ${caidas}`);
+  console.log(`   caídas en ${NOMBRES_PRUEBA.length * 3} pruebas: ${caidas}`);
   assert.deepEqual(mal, []);
   assert.ok(caidas <= 4, `${caidas} caídas`);
 });
@@ -65,4 +65,13 @@ test('en una fase: sus platós con prueba, vallas, y rodear el estanque es un at
   assert.ok(eventos.some(([t, d]) => t === 'reaparece' && d.tipo === 'atajo'));
   assert.ok(!pr.hecha);
   assert.ok(Math.hypot(p.cuerpo.pos.x - pr.camino[0].desde.x, p.cuerpo.pos.z - pr.camino[0].desde.z) < 1);
+});
+
+test('en cada fase hay al menos una cueva o paso estrecho (las dos con 8 pruebas o más)', () => {
+  for (const f of FASES) {
+    const p = new Partida(E, E.crear(opcionesFase(f)), {});
+    const n = p.pruebas.filter(pr => pr.familia === 'cueva').length;
+    assert.ok(n >= (p.pruebas.length >= 8 ? 2 : 1), `${f.id}: ${n} de ${p.pruebas.length}`);
+    assert.equal(new Set(p.pruebas.map(pr => pr.nombre)).size, p.pruebas.length, `${f.id}: sin repetir`);
+  }
 });

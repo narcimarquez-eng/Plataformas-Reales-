@@ -110,7 +110,8 @@ export function planDeRuta(juego, mundo, opts = {}) {
     // pruebas: tramo que se cruza andando (disco, pasarela, rampa…), punto a punto; los riesgos los esquiva _esquivar
     if (sl.tipo === 'andar') {
       const dx = sl.hasta.x - sl.desde.x, dz = sl.hasta.z - sl.desde.z, l = Math.hypot(dx, dz) || 1, n = Math.max(1, Math.round(l / 2));
-      for (let k = 0; k <= n; k++) P.push({ x: sl.desde.x + dx * k / n, z: sl.desde.z + dz * k / n, y: sl.desde.y + (sl.hasta.y - sl.desde.y) * k / n, tipo: 'eje' });
+      // (en un pasillo estrecho, cada punto se pisa: si no, se cortan las esquinas contra la pared)
+      for (let k = 0; k <= n; k++) P.push({ x: sl.desde.x + dx * k / n, z: sl.desde.z + dz * k / n, y: sl.desde.y + (sl.hasta.y - sl.desde.y) * k / n, tipo: 'eje', ...(sl.preciso ? { cerca: 0.35 } : {}) });
       return;
     }
     // saltar un obstáculo en mitad de una plataforma (cajas en una cinta): carrerilla corta, salto y caer al otro lado
@@ -432,7 +433,7 @@ export class Bot {
     if (!p) return nada;
     // avanza el objetivo cuando se llega cerca (en la carrerilla de un salto a una plataforma móvil, espera su momento)
     // (en el tobogán se baja deprisa: un punto cuenta como pasado si se está cerca o ya por debajo de él)
-    while (p && p.tipo !== 'salto' && p.tipo !== 'chimenea' && (d2(donde(p), c.pos) < (p.tipo === 'caer' ? 0.8 : 1.6) || (p.agachar && (d2(p, c.pos) < 5 || c.pos.y < p.y - 1)))) {
+    while (p && p.tipo !== 'salto' && p.tipo !== 'chimenea' && (d2(donde(p), c.pos) < (p.cerca || (p.tipo === 'caer' ? 0.8 : 1.6)) || (p.agachar && (d2(p, c.pos) < 5 || c.pos.y < p.y - 1)))) {
       if (p.espera && !this._momento(p.espera)) { const q = donde(p), dx = q.x - c.pos.x, dz = q.z - c.pos.z, l = Math.hypot(dx, dz); return l > 0.3 ? { x: dx / l * 0.5, z: dz / l * 0.5, salto: false, saltoPulsado: false } : nada; }
       this.i++; p = P[this.i];
     }
@@ -455,6 +456,19 @@ export class Bot {
         this.enSalto = p; this.tSalto = 0;
         // los que piden salto largo, corriendo y agachado
         return { x: p.dir.x, z: p.dir.z, salto: true, saltoPulsado: true, agachar: sl.requiere === 'salto_largo' };
+      }
+    }
+    // pasillo estrecho: por la línea del punto anterior a este, apuntando 1 m por delante en ella (corrige lo que se
+    // desvía de lado), algo más despacio; pasado el final de la línea, al siguiente
+    const ant = p.cerca && this.i > 0 && P[this.i - 1].tipo === 'eje' ? donde(P[this.i - 1]) : null;
+    if (ant && c.enSuelo) {
+      const lx = q.x - ant.x, lz = q.z - ant.z, L = Math.hypot(lx, lz);
+      if (L > 0.05) {
+        const tx = lx / L, tz = lz / L, a = (c.pos.x - ant.x) * tx + (c.pos.z - ant.z) * tz;
+        if (a >= L - 0.15) this.i++;
+        const s = Math.min(L + 0.6, Math.max(0, a) + 1), ox = ant.x + tx * s - c.pos.x, oz = ant.z + tz * s - c.pos.z, ol = Math.hypot(ox, oz) || 1;
+        const v = L - a < 1.2 ? 0.4 : 0.65;   // (despacio al llegar al recodo: si no, se pasa por fuera)
+        return { x: ox / ol * v, z: oz / ol * v, salto: false, saltoPulsado: false };
       }
     }
     const dx = q.x - c.pos.x, dz = q.z - c.pos.z, l = Math.hypot(dx, dz) || 1;

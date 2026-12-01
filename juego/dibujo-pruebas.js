@@ -1,48 +1,75 @@
-// Dibujo de las pruebas del circuito (pruebas.js): cada pieza de la física con su aspecto de feria (colores vivos,
-// rayas, lunares) y movida cada fotograma desde la física (posición, giro, altura, si está, inclinación) o desde la
-// función de estado de sus riesgos. En el laboratorio, también el agua de cada plató.
+// Dibujo de las pruebas del circuito (pruebas.js): cada pieza de la física con el aspecto del resto del mundo (la roca y
+// el suelo del bioma, tablones y troncos de madera: las mismas fotos que usa Mundos- para sus islotes y adornos), movida
+// cada fotograma desde la física (posición, giro, altura, si está, inclinación) o desde la función de estado de sus
+// riesgos. En el laboratorio, también el agua de cada plató.
 import * as THREE from 'three';
 
-const C = { rojo: 0xe63946, amarillo: 0xffd166, azul: 0x1d8fd1, verde: 0x2ec4a0, blanco: 0xf5f3ee, naranja: 0xf78c3b, morado: 0x8e6dd8, rosa: 0xff6f9f, madera: 0xb07a46, piedra: 0x8c8a86, oscuro: 0x2b2d35 };
-
-function texturaRayas(a, b, n = 8, vertical = false) {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? b : a; if (vertical) g.fillRect(i * 64 / n, 0, 64 / n + 1, 64); else g.fillRect(0, i * 64 / n, 64, 64 / n + 1); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+// Fotos de la copia de Mundos- (assets/), con la misma carpeta base que su escena
+const ruta = r => (globalThis.MUNDOS_BASE || '') + r;
+const fotos = new Map();
+function foto(r) {
+  if (!fotos.has(r)) {
+    const t = new THREE.TextureLoader().load(ruta(r));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    if (!/_n\.jpg$/.test(r)) t.colorSpace = THREE.SRGBColorSpace;
+    fotos.set(r, t);
+  }
+  return fotos.get(r);
 }
-function texturaLunares(fondo, lunar) {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = fondo; g.fillRect(0, 0, 128, 128); g.fillStyle = lunar;
-  for (const [x, y, r] of [[25, 30, 11], [80, 20, 8], [100, 70, 12], [45, 85, 10], [15, 110, 7], [75, 110, 9], [60, 50, 6]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+// UV en metros (proyección por la cara dominante de cada vértice): la foto no se estira con el tamaño de la pieza
+function uvMetros(geo, metros = 1.5) {
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    const [a, b] = ay >= ax && ay >= az ? [p.getX(i), p.getZ(i)] : ax >= az ? [p.getZ(i), p.getY(i)] : [p.getX(i), p.getY(i)];
+    uv[i * 2] = a / metros; uv[i * 2 + 1] = b / metros;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
 }
-function texturaGajos() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
-  ['#e63946', '#ffd166', '#1d8fd1', '#f5f3ee', '#2ec4a0', '#ff6f9f'].forEach((col, i) => { g.fillStyle = col; g.fillRect(i * 128 / 6, 0, 128 / 6 + 1, 64); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+// Roca rugosa: una caja con divisiones cada ~0,5 m y cada vértice movido según su posición (el mismo vértice en dos caras
+// se mueve igual: no se abren grietas). Solo el dibujo: la física sigue siendo la caja.
+function ruido(x, y, z) { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s) - 0.5; }
+function cajaRugosa(an, al, fo, amp = 0.14) {
+  const d = v => Math.max(1, Math.round(v / 0.5));
+  const g = new THREE.BoxGeometry(an, al, fo, d(an), d(al), d(fo)), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = Math.round(x * 20) / 20, l = Math.round(y * 20) / 20, m = Math.round(z * 20) / 20;
+    p.setXYZ(i, x + ruido(k, l, m) * amp * 2, y + ruido(m, k, l) * amp, z + ruido(l, m, k) * amp * 2);
+  }
+  g.computeVertexNormals();
+  return g;
 }
+// Roca y suelo de cada bioma (los de sus islotes; si no hay, estos)
+const ROCA = { templado: 'granito', otono: 'musgo', desierto: 'ocre', nevado: 'gris', volcanico: 'oscura' };
+const SUELO = { templado: ['cesped', '#ffffff'], otono: ['cesped', '#f2d6a2'], desierto: ['ocre', '#e8d2a0'], nevado: ['gris', '#f4f7fb'], volcanico: ['oscura', '#8a7a70'] };
 
 export class DibujoPruebas {
   constructor(scene, movil) {
     this.scene = scene; this.movil = movil;
     this.grupo = new THREE.Group(); this.grupo.name = 'pruebas'; scene.add(this.grupo);
-    const m = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...extra });
+    this._materiales('templado', null);
+    this.piezas = []; this.riesgos = []; this.extras = [];
+  }
+  // Materiales del bioma: roca (bloques, pistones, bolas, paredes), suelo encima de los bloques, madera (tablones,
+  // puertas, cajas) y corteza (troncos, brazos)
+  _materiales(bioma, roca) {
+    const m = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...extra });
+    const r = roca || ROCA[bioma] || 'granito', [sNombre, sColor] = SUELO[bioma] || SUELO.templado;
+    const rocaMat = m('#ffffff', { map: foto(`assets/rocas/${r}.jpg`), normalMap: foto(`assets/rocas/${r}_n.jpg`), roughness: 0.95 });
+    const tablon = m('#c8ad8a', { map: foto('assets/texturas/madera/t03.jpg'), roughness: 0.85 });
+    const corteza = m('#9a7b5c', { map: foto('assets/texturas/madera/t05.jpg') });
     this.mat = {
-      deck: m(C.azul), anden: m(C.blanco), piedra: m(C.piedra, { roughness: 0.9 }), disco: m(C.amarillo), rampa: m(C.naranja),
-      caja: m(C.naranja, { roughness: 0.7 }), balancin: m(C.verde), fulcro: m(C.oscuro), poste: m(C.blanco),
-      rodillo: m(0xffffff, { map: texturaRayas('#e63946', '#f5f3ee', 6, true) }),
-      seta: m(0xffffff, { map: texturaLunares('#e63946', '#fff7e6') }), pie: m(0xf3e3c3),
-      cinta: m(0xffffff, { map: texturaRayas('#2b2d35', '#ffd166', 10) }),
-      barra: m(0xffffff, { map: texturaRayas('#e63946', '#f5f3ee', 10, true) }),
-      saco: m(0xa8784a, { roughness: 0.95 }), cuerda: new THREE.LineBasicMaterial({ color: 0x3a2a1a }),
-      bola: m(0xffffff, { map: texturaGajos(), roughness: 0.4 }), piston: m(C.morado), vastago: m(0xb8bcc6, { metalness: 0.6, roughness: 0.3 }),
-      pared: m(C.rosa), valla: m(0xffffff, { map: texturaRayas('#e63946', '#f5f3ee', 4, true) }),
-      cristal: new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }), puertas: [m(C.rojo), m(C.amarillo), m(C.azul), m(C.verde)],
-      ritmo: m(C.verde, { emissive: C.verde, emissiveIntensity: 0.6 }), agua: new THREE.MeshStandardMaterial({ color: 0x2a86c8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.82 }),
+      roca: rocaMat, techo: Object.assign(rocaMat.clone(), { transparent: true }), suelo: m(sColor, { map: foto(`assets/rocas/${sNombre}.jpg`), roughness: 1 }),
+      tablon, corteza, caja: m('#b89670', { map: foto('assets/texturas/madera/t07.jpg') }), puerta: m('#a98763', { map: foto('assets/texturas/madera/t07.jpg') }),
+      pie: m('#e9dcc2', { roughness: 0.8 }), seta: m(bioma === 'volcanico' ? '#6b4a3a' : bioma === 'nevado' ? '#b98c6a' : '#9c5a3a', { roughness: 0.7 }),
+      saco: m('#a8784a', { roughness: 0.95 }), cuerda: new THREE.LineBasicMaterial({ color: 0x3a2a1a }),
+      // (plataformas al ritmo: losas de piedra con una veta que brilla cuando aguantan)
+      ritmo: m('#ffffff', { map: foto(`assets/rocas/${r}.jpg`), emissive: bioma === 'volcanico' ? 0xff6a2a : 0x6fd6ff, emissiveIntensity: 0.4 }),
+      agua: new THREE.MeshStandardMaterial({ color: 0x2a86c8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.82 }),
       barro: new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.6, transparent: true, opacity: 0.92 }),
       lava: new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff3a00, emissiveIntensity: 1.2 })
     };
-    this.piezas = []; this.riesgos = []; this.extras = [];
   }
   _malla(geo, mat, sombra = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = sombra && !this.movil; m.receiveShadow = true; this.grupo.add(m); return m; }
   limpiar() {
@@ -53,83 +80,122 @@ export class DibujoPruebas {
   poner(partida) {
     this.limpiar();
     if (!partida || !partida.pruebas.length) return;
+    // la roca de los islotes del nivel (si los hay) y el bioma
+    const esc = partida.esc, isl = esc && esc.elementos.find(e => e.tipo === 'plataforma' && e.props.piedra);
+    this._materiales(esc && esc.terreno && esc.terreno.bioma, isl && isl.props.piedra);
     const fondoDe = pr => pr.plato.nivel - 0.4;
     const todas = partida.pruebas.flatMap(pr => pr.plataformas.map(p => [p, fondoDe(pr), pr]));
     if (partida.lab) for (const p of partida.lab.plataformas) todas.push([p, partida.lab.y - 3, null]);
     for (const [p, fondo] of todas) this.piezas.push(this._pieza(p, fondo));
     for (const pr of partida.pruebas) for (const r of pr.riesgos || []) this.riesgos.push(this._riesgo(r, pr));
-    // vallas de los platós (pr.muros, solo en la física): una barrera baja de rayas y, encima, un cristal que casi no
-    // se ve (el muro de la física es más alto: no se salta), todas en dos mallas instanciadas
-    const vallas = partida.pruebas.flatMap(pr => (pr.muros || []).map(q => [q, pr.plato.y]));
-    if (vallas.length) {
-      const caja = new THREE.BoxGeometry(1, 1, 1), baja = new THREE.InstancedMesh(caja, this.mat.valla, vallas.length), cristal = new THREE.InstancedMesh(caja, this.mat.cristal, vallas.length);
-      const o = new THREE.Object3D();
-      vallas.forEach(([q, y], k) => {
-        o.position.set(q.x, y + 0.45, q.z); o.rotation.set(0, q.rot || 0, 0); o.scale.set(q.ancho, 1.3, q.fondo); o.updateMatrix(); baja.setMatrixAt(k, o.matrix);
-        o.position.y = y + 2.35; o.scale.set(Math.min(q.ancho, 0.08), 2.5, q.fondo); o.updateMatrix(); cristal.setMatrixAt(k, o.matrix);
-      });
-      baja.receiveShadow = true; baja.castShadow = !this.movil; cristal.renderOrder = 2;
-      this.grupo.add(baja, cristal);
+    // paredes de los platós (pr.muros): muretes de la roca del bioma; los tramos seguidos, en una pieza
+    for (const pr of partida.pruebas) {
+      const tramos = [];
+      for (const q of pr.muros || []) {
+        const ult = tramos[tramos.length - 1], lado = q.id.replace(/\d+$/, ''), k = +q.id.match(/(\d+)$/)[1];
+        if (ult && ult.lado === lado && ult.k1 === k - 1) { ult.k1 = k; ult.piezas.push(q); } else tramos.push({ lado, k0: k, k1: k, piezas: [q] });
+      }
+      for (const t of tramos) {
+        const a = t.piezas[0], b = t.piezas[t.piezas.length - 1], largo = t.piezas.reduce((l, q) => l + Math.max(q.ancho, q.fondo), 0) - 0.02 * t.piezas.length;
+        const alto = a.arriba - pr.plato.nivel, m = this._malla(uvMetros(cajaRugosa(0.8, alto, largo, 0.1), 1.6), this.mat.roca);
+        m.position.set((a.x + b.x) / 2, pr.plato.nivel + alto / 2, (a.z + b.z) / 2); m.rotation.y = a.rot || 0;
+      }
     }
     if (partida.lab) for (const a of partida.lab.aguas) {
       const pl = partida.pruebas.find(pr => Math.hypot(pr.plato.x - a.x, pr.plato.z - a.z) < 1);
       const mat = a.lava ? this.mat.lava : pl && pl.plato.liquido === 'barro' ? this.mat.barro : this.mat.agua;
       const agua = this._malla(new THREE.BoxGeometry(a.ancho, 0.3, a.largo), mat, false); agua.position.set(a.x, a.nivel - 0.15, a.z); agua.rotation.y = a.rot;
       // un vaso de la piscina, para que no flote el agua
-      const vaso = this._malla(new THREE.BoxGeometry(a.ancho + 0.6, 2.5, a.largo + 0.6), this.mat.pared, false); vaso.position.set(a.x, a.nivel - 1.6, a.z); vaso.rotation.y = a.rot;
+      const vaso = this._malla(uvMetros(new THREE.BoxGeometry(a.ancho + 0.6, 2.5, a.largo + 0.6)), this.mat.roca, false); vaso.position.set(a.x, a.nivel - 1.6, a.z); vaso.rotation.y = a.rot;
     }
   }
   _pieza(p, fondo) {
-    const alto = Math.max(0.3, p.arriba - Math.max(p.abajo, fondo)), e = p.estilo;
+    const alto = Math.max(0.3, p.arriba - Math.max(p.abajo, fondo)), e = p.estilo, M = this.mat;
+    const caja = (an, al, fo, mat, metros) => this._malla(uvMetros(new THREE.BoxGeometry(an, al, fo), metros), mat);
     let m, extra = null;
-    if (e === 'piedra-prueba') m = this._malla(new THREE.CylinderGeometry(p.ancho / 2, p.ancho / 2 * 1.15, alto, 14), this.mat.piedra);
+    // piedras del agua: cantos de la roca del bioma, un poco más anchos abajo
+    if (e === 'piedra-prueba') m = this._malla(uvMetros(new THREE.CylinderGeometry(p.ancho / 2, p.ancho / 2 * 1.2, alto, 9), 1.2), M.roca);
     else if (e === 'seta') {
+      // setas gigantes del bosque: pie claro y sombrero pardo
       m = new THREE.Group(); this.grupo.add(m);
-      const pie = this._malla(new THREE.CylinderGeometry(p.ancho * 0.18, p.ancho * 0.24, alto, 10), this.mat.pie); pie.position.y = -alto / 2; this.grupo.remove(pie); m.add(pie);
-      const som = this._malla(new THREE.SphereGeometry(p.ancho / 2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), this.mat.seta); som.scale.y = 0.55; som.position.y = -0.25; this.grupo.remove(som); m.add(som);
+      const pie = new THREE.Mesh(new THREE.CylinderGeometry(p.ancho * 0.16, p.ancho * 0.22, alto, 10), M.pie); pie.position.y = -alto / 2; pie.castShadow = !this.movil; m.add(pie);
+      const som = new THREE.Mesh(new THREE.SphereGeometry(p.ancho / 2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.seta); som.scale.y = 0.5; som.position.y = -0.25; som.castShadow = !this.movil; m.add(som);
       m.userData.alto = 0;
     } else if (e === 'rodillo') {
-      // grupo orientado con la prueba; dentro, el tronco tumbado a lo ancho, que gira sobre su eje
+      // tronco con su corteza, tumbado a lo ancho, que gira sobre su eje
       m = new THREE.Group(); this.grupo.add(m);
-      const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, p.ancho, 18), this.mat.rodillo); tronco.castShadow = !this.movil; m.add(tronco); m.userData.tronco = tronco;
+      const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, p.ancho, 16).rotateZ(Math.PI / 2), M.corteza); tronco.castShadow = !this.movil;
+      uvMetros(tronco.geometry, 1.2); tronco.geometry.rotateZ(-Math.PI / 2); m.add(tronco); m.userData.tronco = tronco;
     }
-    else if (e === 'disco') m = this._malla(new THREE.CylinderGeometry(p.ancho / 2, p.ancho / 2, alto, 40), this.mat.disco);
+    else if (e === 'disco') m = this._malla(uvMetros(new THREE.CylinderGeometry(p.ancho / 2, p.ancho / 2, alto, 40), 2), M.roca);
     else if (e === 'balancin') {
-      m = this._malla(new THREE.BoxGeometry(p.ancho, 0.25, p.fondo), this.mat.balancin);
-      extra = this._malla(new THREE.ConeGeometry(0.7, Math.max(0.5, p.arriba - fondo), 3), this.mat.fulcro); extra.position.set(p.x, (p.arriba + fondo) / 2 - 0.15, p.z); extra.rotation.y = p.rot;
-    } else if (e === 'rampa') m = this._malla(new THREE.BoxGeometry(p.ancho, 0.4, Math.hypot(p.fondo, p.arriba - p.abajo)), this.mat.rampa);
-    else if (e === 'puerta') m = this._malla(new THREE.BoxGeometry(p.ancho, p.arriba - p.abajo, p.fondo), this.mat.puertas[Math.abs(p.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0)) % 4]);
-    else if (e === 'cinta') { m = this._malla(new THREE.BoxGeometry(p.ancho, alto, p.fondo), [this.mat.deck, this.mat.deck, this.mat.cinta.clone(), this.mat.deck, this.mat.deck, this.mat.deck]); m.userData.cinta = true; m.material[2].map = this.mat.cinta.map.clone(); m.material[2].map.repeat.set(1, p.fondo / 2); m.material[2].map.needsUpdate = true; }
-    else if (e === 'ritmo') m = this._malla(new THREE.BoxGeometry(p.ancho, 0.5, p.fondo), this.mat.ritmo.clone());
-    else if (e === 'caja') m = this._malla(new THREE.BoxGeometry(p.ancho, p.arriba - p.abajo, p.fondo), this.mat.caja);
-    else m = this._malla(p.forma === 'elipse' ? new THREE.CylinderGeometry(p.ancho / 2, p.ancho / 2, alto, 24) : new THREE.BoxGeometry(p.ancho, alto, p.fondo), e === 'anden' ? this.mat.anden : this.mat.deck);
+      m = caja(p.ancho, 0.25, p.fondo, M.tablon, 1.2);
+      extra = this._malla(uvMetros(new THREE.ConeGeometry(0.8, Math.max(0.5, p.arriba - fondo), 5), 1.2), M.roca); extra.position.set(p.x, (p.arriba + fondo) / 2 - 0.15, p.z); extra.rotation.y = p.rot;
+    } else if (e === 'rampa') m = caja(p.ancho, 0.5, Math.hypot(p.fondo, p.arriba - p.abajo), M.roca, 1.6);
+    else if (e === 'puerta') m = caja(p.ancho, p.arriba - p.abajo, p.fondo, M.puerta, 1.2);
+    else if (e === 'cinta') {
+      // tablones que corren: la foto de la madera se desplaza con la cinta
+      const mat = M.tablon.clone(); mat.map = M.tablon.map.clone(); mat.map.needsUpdate = true;
+      m = caja(p.ancho, alto, p.fondo, [M.roca, M.roca, mat, M.roca, M.roca, M.roca], 1.2); m.userData.cinta = true;
+    }
+    else if (e === 'ritmo') m = caja(p.ancho, 0.5, p.fondo, M.ritmo.clone(), 1.6);
+    else if (e === 'caja') m = caja(p.ancho, p.arriba - p.abajo, p.fondo, M.caja, 1);
+    // roca sola: suelos y paredes de las cuevas; el techo, aparte (se aclara con el personaje debajo)
+    else if (e === 'roca') m = this._malla(uvMetros(cajaRugosa(p.ancho, alto, p.fondo, p.ancho < 1 ? 0.08 : 0.05), 1.6), M.roca);
+    else if (e === 'techo') m = this._malla(uvMetros(cajaRugosa(p.ancho, p.arriba - p.abajo, p.fondo, 0.12), 1.6), M.techo);
+    else if (e === 'tablas') {
+      // pasarela de tablones (arriba, 30 cm) sobre postes que bajan al agua, por parejas cada ~2,5 m
+      m = this._malla(uvMetros(new THREE.BoxGeometry(p.ancho, 0.3, p.fondo), 1.2).translate(0, alto / 2 - 0.15, 0), M.tablon);
+      const n = Math.max(2, Math.round(p.fondo / 2.5) + 1);
+      for (let k = 0; k < n; k++) for (const sx of [-1, 1]) {
+        const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, alto, 7), M.corteza);
+        poste.position.set(sx * (p.ancho / 2 - 0.15), -0.15, -p.fondo / 2 + 0.2 + (p.fondo - 0.4) * k / (n - 1)); m.add(poste);
+      }
+    }
+    else {
+      // bloques (andenes, suelos, pasarelas): roca del bioma con una capa del suelo encima
+      m = p.forma === 'elipse' ? this._malla(uvMetros(new THREE.CylinderGeometry(p.ancho / 2, p.ancho / 2, alto, 24), 1.6), M.roca) : this._malla(uvMetros(cajaRugosa(p.ancho, alto, p.fondo, 0.05), 1.6), M.roca);
+      const capa = new THREE.Mesh(uvMetros(p.forma === 'elipse' ? new THREE.CylinderGeometry(p.ancho / 2 + 0.03, p.ancho / 2 + 0.03, 0.1, 24) : new THREE.BoxGeometry(p.ancho + 0.06, 0.1, p.fondo + 0.06), 2), M.suelo);
+      capa.position.y = alto / 2 - 0.04; capa.receiveShadow = true; m.add(capa);
+    }
     return { p, m, extra, alto, fondo };
   }
   _riesgo(r, pr) {
-    const k = r.clase, q = r.p;
+    const k = r.clase, q = r.p, M = this.mat;
     if (k === 'barra') {
+      // un tronco que gira sobre un tocón de roca
       const g = new THREE.Group(); this.grupo.add(g);
-      const brazo = new THREE.Mesh(new THREE.CylinderGeometry(q.radio, q.radio, q.largo, 12), this.mat.barra); brazo.castShadow = !this.movil;
+      const brazo = new THREE.Mesh(uvMetros(new THREE.CylinderGeometry(q.radio, q.radio, q.largo, 12), 1.2), M.corteza); brazo.castShadow = !this.movil;
       brazo.rotation.z = Math.PI / 2; brazo.position.x = q.largo / 2; g.add(brazo);
-      const eje = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 1.4, 12), this.mat.fulcro); eje.position.y = -0.2; g.add(eje);
+      const eje = new THREE.Mesh(uvMetros(new THREE.CylinderGeometry(0.45, 0.6, 1.4, 9), 1.2), M.roca); eje.position.y = -0.2; g.add(eje);
       return { r, g, tipo: k };
     }
     if (k === 'pendulo') {
-      const saco = this._malla(new THREE.CapsuleGeometry(q.radio * 0.85, 0.7, 6, 12), this.mat.saco);
+      const saco = this._malla(new THREE.CapsuleGeometry(q.radio * 0.85, 0.7, 6, 12), M.saco);
       const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-      const cuerda = new THREE.Line(geo, this.mat.cuerda); this.grupo.add(cuerda);
+      const cuerda = new THREE.Line(geo, M.cuerda); this.grupo.add(cuerda);
       return { r, g: saco, cuerda, tipo: k };
     }
-    if (k === 'rodante') { const b = this._malla(new THREE.SphereGeometry(q.radio, 20, 14), this.mat.bola); return { r, g: b, tipo: k }; }
+    // rocas que bajan rodando
+    if (k === 'rodante') { const b = this._malla(uvMetros(new THREE.IcosahedronGeometry(q.radio, 2), 1.2), M.roca); return { r, g: b, tipo: k }; }
     if (k === 'muro') {
+      // bloques de roca (pistones, paredes del laberinto)
       const g = new THREE.Group(); this.grupo.add(g);
-      const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(q.ancho, q.alto, q.fondo), q.alto > 2 ? this.mat.pared : this.mat.piston); cuerpo.position.y = q.alto / 2; cuerpo.castShadow = !this.movil; g.add(cuerpo);
+      const cuerpo = new THREE.Mesh(uvMetros(cajaRugosa(q.ancho, q.alto, q.fondo, 0.06), 1.6), M.roca); cuerpo.position.y = q.alto / 2; cuerpo.castShadow = !this.movil; cuerpo.receiveShadow = true; g.add(cuerpo);
       g.rotation.y = q.rot || 0;
       return { r, g, tipo: k };
     }
     return { r, g: null, tipo: k };
   }
-  actualizar(dt, t) {
+  // pos: los pies del personaje (para aclarar el techo de una cueva cuando está debajo)
+  actualizar(dt, t, pos) {
+    let bajoTecho = false;
+    if (pos) for (const { p } of this.piezas) {
+      if (p.estilo !== 'techo' || pos.y > p.abajo || pos.y < p.abajo - 4) continue;
+      const dx = pos.x - p.x, dz = pos.z - p.z, c = Math.cos(p.rot), sn = Math.sin(p.rot);
+      if (Math.abs(dx * c - dz * sn) < p.ancho / 2 + 1 && Math.abs(dx * sn + dz * c) < p.fondo / 2 + 1) { bajoTecho = true; break; }
+    }
+    const M = this.mat; if (M.techo) { const o = bajoTecho ? 0.35 : 1; M.techo.opacity += (o - M.techo.opacity) * Math.min(1, dt * 8); M.techo.depthWrite = M.techo.opacity > 0.9; }
     for (const { p, m, extra, alto } of this.piezas) {
       if (!m) continue;
       m.visible = !p.oculta;
@@ -145,7 +211,7 @@ export class DibujoPruebas {
         if (p.tocada) { p.tocada = Math.max(0, p.tocada - dt * 2); m.position.x += Math.sin(t * 60) * 0.05 * p.tocada; }
         continue;
       }
-      if (e === 'cinta' && m.material[2].map) m.material[2].map.offset.y += dt * (p.velCinta || 2) / 2;
+      if (e === 'cinta' && m.material[2].map) m.material[2].map.offset.y -= dt * (p.velCinta || 2) / 1.2;
       if (e === 'ritmo') {
         const mat = m.material; mat.emissiveIntensity = p.aviso ? (Math.sin(t * 30) > 0 ? 1.2 : 0.1) : 0.6;
         m.position.set(p.x, p.arriba - 0.25, p.z); m.rotation.y = p.rot; continue;

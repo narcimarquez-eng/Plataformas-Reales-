@@ -38,19 +38,21 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **5 mundos × 5 fases**: Prado, Otoño, Desierto, Nieve y Volcán. Cada fase es una semilla fija del generador con
   el bioma del mundo y una dificultad que sube poco a poco de 0 (la primera del Prado: 200 m y 13 saltos) a 1 (la
   última del Volcán: 600 m y casi 60 saltos).
-- **Circuito de pruebas** (`juego/pruebas.js`): cada fase es una gymkana de 6 a 10 pruebas (más cuanto más difícil)
-  repartidas por el recorrido, sin repetir ninguna en la fase. 12 pruebas originales de cuatro familias, cada una en un
-  «plató» (estanque entre una plataforma de salida y otra de llegada), con cartel, cronómetro y, si caes, vuelta al
-  principio de esa prueba. Agua y equilibrio: *piedras traidoras* (algunas se hunden), *troncos locos* (giran y
-  arrastran), *setas saltarinas*, *balancines*. Cosas que te tiran: *brazo barredor*, *sacos colgantes*, *bolas cuesta
-  abajo*, *pistones*. Puertas y laberintos: *muro de puertas* (una buena por muro), *laberinto móvil*. Ritmo y
-  velocidad: *cintas en contra*, *plataformas al ritmo* (una ola que se enciende y se apaga). La dificultad cambia
-  medidas, velocidades y trampas, y el bot las pasa todas ([capturas](docs/capturas/pruebas.jpg)). Para probarlas
-  sueltas: `?fase=prado-2&laboratorio=todas&dif=0.5` (o `laboratorio=piedras,setas`), que las monta flotando delante
-  de la salida. En las fases van en los platós que reserva Mundos- (estanque de agua, barro o lava con gradas,
-  banderines y arco): la prueba se monta en el estanque medido en el terreno, con vallas de rayas a los lados (nunca
-  donde pasa el camino) y, si aun así se rodea por la orilla, al llegar al final sin cruzar se vuelve al principio
-  («¡Sin atajos!») ([capturas en las fases](docs/capturas/pruebas-en-fases.jpg)). Para hacer más: `node tools/vista-platos.mjs carpeta prado-1`.
+- **Pruebas por el camino** (`juego/pruebas.js`): cada fase tiene de 6 a 10 pruebas (más cuanto más difícil)
+  repartidas por el recorrido, sin repetir ninguna en la fase, con el aspecto del resto del mundo: la roca y el suelo
+  del bioma (las mismas fotos que los islotes de Mundos-), pasarelas de tablones sobre postes, troncos con corteza,
+  puertas y cajas de madera, bolas y pistones de roca, y muretes de piedra a los lados del estanque. Sin carteles ni
+  público: se entra andando y, si caes, vuelves al principio de esa prueba. 14 pruebas de cinco familias. Agua y
+  equilibrio: *piedras traidoras* (algunas se hunden), *troncos locos* (giran y arrastran), *setas gigantes*,
+  *balancines*. Cosas que te tiran: *tronco barredor*, *sacos colgantes*, *rocas cuesta abajo*, *pistones de roca*.
+  Puertas y laberintos: *muro de puertas* (una buena por muro), *laberinto móvil*. Ritmo: *cintas en contra*, *losas al
+  ritmo*. Cuevas: *cueva* (túnel de roca en zigzag con el techo bajo, que corta el salto, y agujeros en el suelo; el
+  techo se aclara con el personaje debajo) y *paso estrecho* (grieta entre paredes altas por la que casi no cabes, con
+  escalones y huecos); en cada fase hay al menos una (las dos con 8 pruebas o más). La dificultad cambia medidas,
+  velocidades y trampas, y el bot las pasa todas. Para probarlas sueltas: `?fase=prado-2&laboratorio=todas&dif=0.5` (o
+  `laboratorio=cueva,estrecho`). En las fases van en los estanques que reserva Mundos- (su feria de gradas, banderines
+  y arco no se pone): si se rodea el estanque saltando el murete, al llegar al final sin cruzar se vuelve al principio
+  («¡Sin atajos!») ([capturas](docs/capturas/pruebas-en-fases.jpg)). Para hacer más: `node tools/vista-platos.mjs carpeta desierto-1`.
 - **Formas de nivel** ([vistas aéreas](docs/capturas/formas-de-nivel.jpg)): según la semilla, la ruta va por una cresta,
   en zigzag por una ladera, por un valle, alrededor de un lago, en terrazas o en espiral alrededor de una montaña (en
   las 25 fases salen las seis). El pueblo, junto a la salida; la primera casa se sube de muchas maneras: rampa,
@@ -135,7 +137,7 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 | `juego/fantasma.js` | Graba la partida del récord y la reproduce (el «fantasma»). |
 | `juego/musica.js`, `juego/efectos.js` | Música de cada mundo compuesta al momento; polvo, destellos y confeti. |
 | `juego/enemigos.js`, `juego/dibujo-enemigos.js`, `enemigos/` | Enemigos: comportamiento (sin three.js) y dibujo con sus modelos y animaciones. |
-| `juego/pruebas.js`, `juego/dibujo-pruebas.js` | Circuito de pruebas: montaje de cada prueba en su plató (física, riesgos, camino del bot) y su dibujo. |
+| `juego/pruebas.js`, `juego/dibujo-pruebas.js` | Pruebas: montaje de cada una en su estanque (física, riesgos, camino del bot) y su dibujo con las texturas del bioma. |
 | `juego/peligros.js` | Choque con los peligros y enemigos (su posición la da `Escenario.estadoPeligro`). |
 | `juego/guia.js`, `juego/ayuda.js` | Flecha del camino; «ver cómo se pasa» (el bot juega el tramo y se graba como fantasma). |
 | `juego/pantalla.js`, `sw.js`, `manifest.webmanifest` | Pantalla completa y horizontal; caché de archivos; instalar como aplicación. |

@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Escena3D } from '../js/escena-3d.js';
 import { AJUSTES, sueloBajo, situar } from './fisica.js';
-import { Partida, estrellas } from './nivel.js';
+import { Partida, estrellas, quitarFeria } from './nivel.js';
 import { Controles, esTactil } from './controles.js';
 import { CamaraTercera } from './camara.js';
 import { Personaje } from './personaje.js';
@@ -267,6 +267,7 @@ async function prepararFase(f) {
     Object.assign(f, faseAleatoria(f.mundo, f.dificultad, f.semilla + 1)); fase = f;
     esc = E.crear(opcionesFase(f));
   }
+  quitarFeria(esc);
   console.info(`Nivel ${f.id} (semilla ${f.semilla}) en ${Math.round(performance.now() - t0)} ms`, esc.juego);
   carga('Dibujando el escenario…', 0.6);
   await fotograma();
@@ -381,12 +382,7 @@ function salirAMenu(p) {
 addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 
 // --- Eventos de la partida ---
-let tAviso = 0, tCartel = 0;
-// cartel grande de las pruebas (arriba, unos segundos)
-function cartel(a, b, c) {
-  $('cartel-a').textContent = a; $('cartel-b').textContent = b; $('cartel-c').textContent = c || '';
-  $('cartel').classList.add('ver'); tCartel = 3.2;
-}
+let tAviso = 0;
 function aviso(txt, dur = 1.6) { $('aviso').textContent = txt; $('aviso').classList.add('ver'); tAviso = dur; }
 function alEvento(tipo, d) {
   switch (tipo) {
@@ -412,8 +408,8 @@ function alEvento(tipo, d) {
     }
     case 'golpe': sonido.golpe(); camCtl.sacudir(0.25); vibrar([50, 30, 50]); aviso('¡Ay!', 0.9); break;
     case 'quema': sonido.quema(); vibrar(80); break;
-    case 'prueba': cartel(`Prueba ${d.orden} de ${partida.pruebas.length}`, d.titulo, d.texto); sonido.control(); break;
-    case 'prueba_hecha': cartel('¡Superada!', d.titulo, `${d.tiempo.toFixed(1).replace('.', ',')} s`); sonido.potenciador(); efectos.confeti(d.plato.llegada.x, d.plato.llegada.y, d.plato.llegada.z); vibrar([30, 40, 30]); break;
+    // (las pruebas, sin carteles: forman parte del camino; superar una suena, como un punto de control)
+    case 'prueba_hecha': sonido.control(); vibrar(30); break;
     case 'puerta': sonido.golpe(); aviso('¡De pega!', 1); break;
     case 'enemigo': {
       // solo si está cerca (los de lejos no se oyen)
@@ -631,12 +627,11 @@ function bucle(ahora) {
     escena.setFoco(c.pos.x, c.pos.z, Q.radioSombra || 40);
   }
   if (tAviso > 0) { tAviso -= dt; if (tAviso <= 0) $('aviso').classList.remove('ver'); }
-  if (tCartel > 0) { tCartel -= dt; if (tCartel <= 0) $('cartel').classList.remove('ver'); }
   escena.actualizar(dt, camara);
   ambiente.actualizar(dt, camara);
   efectos.actualizar(dt);
   dibujoEnemigos.actualizar(estado === 'jugando' || estado === 'fin' ? dt : 0);
-  if (partida) dibujoPruebas.actualizar(dt, partida.mundo.t);
+  if (partida) dibujoPruebas.actualizar(dt, partida.mundo.t, partida.cuerpo.pos);
   musica.actualizar();
   renderer.render(scene, camara);
   vigilarRendimiento(dt);

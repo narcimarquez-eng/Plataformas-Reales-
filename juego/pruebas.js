@@ -260,9 +260,68 @@ export const PRUEBAS = {
       camino.push(fin);
       return { plataformas: plat, camino };
     }
-  }
+  },
+  // ---------------- Cuevas y pasos estrechos ----------------
+  cueva: {
+    nombre: 'Cueva', familia: 'cueva', texto: 'Un túnel de roca con el techo bajo: salta los agujeros sin darte en la cabeza.',
+    construir(pl, d, r, M) {
+      // techo a 2,3–2,6 m: el salto apenas sube (se da con la cabeza), así que los agujeros son cortos
+      return pasillo(pl, M, r, { ancho: lerp(1.7, 1.3, d), alto: 3, techo: lerp(2.6, 2.3, d), amp: Math.min(M.W / 2 - 2, 1.5 + d * 1.2),
+        huecos: (k) => (r() < 0.55 + d * 0.35 ? lerp(0.8, 1.3, d) : 0) });
+    }
+  },
+  estrecho: {
+    nombre: 'Paso estrecho', familia: 'cueva', texto: 'Una grieta entre paredes de roca por la que casi no cabes: escalones y huecos.',
+    construir(pl, d, r, M) {
+      return pasillo(pl, M, r, { ancho: lerp(1.15, 0.95, d), alto: 4.2, techo: null, amp: Math.min(M.W / 2 - 2, 1.8 + d * 1.2),
+        huecos: (k) => (r() < 0.45 + d * 0.4 ? lerp(1.1, 2.0, d) : 0), escalon: () => (r() - 0.5) * 0.8 });
+    }
+  },
 };
 export const NOMBRES_PRUEBA = Object.keys(PRUEBAS);
+
+// Pasillo de roca en zigzag sobre el estanque (cuevas y pasos estrechos): tramos rectos entre puntos (u, v), cada uno
+// con su suelo (partido por los huecos), sus dos paredes y, en la cueva, su techo. Da las piezas y el camino del bot.
+//   ancho: del pasillo · alto: de las paredes · techo: altura del techo sobre el suelo (o null) · huecos(k, largo):
+//   largo del hueco del tramo k (0: sin hueco) · escalon(k): subida del suelo del tramo k (que se sube andando)
+const preciso = sl => Object.assign(sl, { preciso: true });
+function pasillo(pl, M, r, { ancho, alto, techo, amp, huecos, escalon }) {
+  // (entrada y salida rectas, 3 m a lo largo del eje; en medio, el zigzag)
+  const u0 = -M.L / 2 + 2, u1 = M.L / 2 - 2, m = Math.max(2, Math.round((u1 - u0) / 6.5)), pts = [{ u: -M.L / 2 - 1, v: 0 }];
+  for (let k = 0; k <= m; k++) pts.push({ u: u0 + k * (u1 - u0) / m, v: k === 0 || k === m ? 0 : (k % 2 ? 1 : -1) * amp * (0.6 + 0.4 * r()) });
+  pts.push({ u: M.L / 2 + 1, v: 0 });
+  const n = pts.length - 1;
+  const plat = [], camino = [];
+  let yAnt = M.y, ant = { u: pts[0].u, v: pts[0].v, y: M.y };
+  for (let k = 0; k < n; k++) {
+    const a = pts[k], b = pts[k + 1], du = b.u - a.u, dv = b.v - a.v, Ls = Math.hypot(du, dv), tu = du / Ls, tv = dv / Ls;
+    const w = { x: M.fx * tu + M.rx * tv, z: M.fz * tu + M.rz * tv }, rot = Math.atan2(w.x, w.z);
+    const y = k === 0 || k === n - 1 ? M.y : yAnt + (escalon ? escalon(k) : 0);
+    const en = (s, lat) => M.en(a.u + tu * s - tv * lat, a.v + tv * s + tu * lat);
+    const caja = (id, s0, s1, lat, an, arriba, abajo, estilo, extra) => { const q = en((s0 + s1) / 2, lat); return { id: `${pl.id}:${id}${k}`, x: q.x, z: q.z, rot, ancho: an, fondo: s1 - s0, arriba, abajo, forma: 'caja', estilo, ...extra }; };
+    // suelo (en las esquinas se alarga medio ancho, para que no queden picos), con su hueco en medio
+    const hueco = k > 0 && k < n - 1 && huecos ? huecos(k, Ls) : 0, s0 = k === 0 ? 0 : -ancho / 2, s1 = k === n - 1 ? Ls : Ls + ancho / 2;
+    const at = (s, yy) => ({ u: a.u + tu * s, v: a.v + tv * s, y: yy });
+    if (hueco > 0) {
+      const h0 = Ls / 2 - hueco / 2, h1 = Ls / 2 + hueco / 2;
+      plat.push(caja('suelo', s0, h0, 0, ancho, y, M.fondoY, 'roca'), caja('suelob', h1, s1, 0, ancho, y, M.fondoY, 'roca'));
+      camino.push(preciso(salto(M, ant, at(Math.max(0, h0 - 0.4), y), 'andar')), salto(M, at(Math.max(0, h0 - 0.4), y), at(h1 + 0.5, y), 'prueba'));
+      ant = at(h1 + 0.5, y);
+    } else plat.push(caja('suelo', s0, s1, 0, ancho, y, M.fondoY, 'roca'));
+    // paredes (sin alargar: en la esquina de dentro se meterían en el tramo siguiente)
+    // (recortadas medio metro en cada recodo, que no se metan en el pasillo del tramo de al lado)
+    const giro = (i) => { const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1]; return Math.abs(Math.atan2(p2.v - p1.v, p2.u - p1.u) - Math.atan2(p1.v - p0.v, p1.u - p0.u)); };
+    const recorte = (i) => (ancho / 2 + 0.7) * Math.tan(giro(i) / 2) + 0.25;
+    const r0 = k === 0 ? 0 : recorte(k), r1 = k === n - 1 ? Ls : Ls - recorte(k + 1);
+    for (const lado of [-1, 1]) plat.push(caja(`pared${lado > 0 ? 'i' : 'd'}`, r0, r1, lado * (ancho / 2 + 0.35), 0.7, y + alto, M.fondoY, 'roca'));
+    if (techo) plat.push(caja('techo', -0.3, Ls + 0.3, 0, ancho + 1.4, y + techo + 0.9, y + techo, 'techo', { techo: true }));
+    const fin = at(k === n - 1 ? Ls : Ls, y);
+    camino.push(preciso(salto(M, ant, fin, 'andar'))); ant = fin; yAnt = y;
+  }
+  // a la llegada
+  camino.push(salto(M, ant, { u: M.L / 2 + 1, v: 0, y: M.y }, 'andar'));
+  return { plataformas: plat, camino };
+}
 
 // --- piezas ---
 function piedra(id, q, M, tipo, d) {
@@ -281,7 +340,7 @@ function piedra(id, q, M, tipo, d) {
 }
 function pasarela(id, M, u0, u1, v, ancho) {
   const q = M.en((u0 + u1) / 2, v);
-  return { id, x: q.x, z: q.z, rot: M.rot, ancho, fondo: u1 - u0, arriba: M.y, abajo: M.fondoY, forma: 'caja', estilo: 'deck' };
+  return { id, x: q.x, z: q.z, rot: M.rot, ancho, fondo: u1 - u0, arriba: M.y, abajo: M.fondoY, forma: 'caja', estilo: 'tablas' };
 }
 function puertaAnim(p, t, dt, mundo) {
   // la buena se abre al acercarse; las de pega no (y el juego te echa hacia atrás al tocarlas)
@@ -303,9 +362,20 @@ function salto(M, a, b, tipo) {
 // ======================================================================================================================
 export function montarPruebas(platos, d, semilla, elegir) {
   const r = azar(hashTexto('pruebas:' + semilla)), lista = [];
-  // sin repetir en la fase (hay 12 y una fase tiene como mucho 10): una baraja
+  // sin repetir en la fase (hay 14 y una fase tiene como mucho 10): una baraja
   const baraja = NOMBRES_PRUEBA.slice();
   for (let i = baraja.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [baraja[i], baraja[j]] = [baraja[j], baraja[i]]; }
+  // (en cada fase, al menos una cueva o paso estrecho; con 8 platós o más, las dos)
+  const cuevas = baraja.filter(n => PRUEBAS[n].familia === 'cueva'), quiere = platos.length >= 8 ? 2 : 1;
+  const enMano = baraja.slice(0, platos.length).filter(n => PRUEBAS[n].familia === 'cueva').length;
+  for (let k = enMano; k < quiere; k++) {
+    const c = cuevas.find(n => baraja.indexOf(n) >= platos.length);
+    if (!c) break;
+    // (se cambia por una de la mano que no sea otra cueva, en un sitio al azar)
+    let j = Math.floor(r() * platos.length);
+    while (PRUEBAS[baraja[j]].familia === 'cueva') j = (j + 1) % platos.length;
+    const i = baraja.indexOf(c); [baraja[i], baraja[j]] = [baraja[j], baraja[i]];
+  }
   platos.forEach((pl, k) => {
     const nombre = (elegir && elegir[k % elegir.length]) || baraja[k % baraja.length];
     const M = marco(pl), def = PRUEBAS[nombre];
