@@ -63,10 +63,9 @@ export function nombreDificultad(d) {
 // Opciones para Escenario.crear. mundo y habilidades son del encargo nuevo a Mundos- (cada fase, un mundo pequeño con
 // obstáculos de las habilidades del mundo): una versión de Mundos- que no las conozca las ignora.
 export function opcionesFase(f) {
-  // (pruebas: de 6 a 10 pruebas en estanques según la dificultad; cuevas: montañas con túnel y desfiladeros. Mundos- aún
-  // no los combina: la 2.ª y la 4.ª fase de cada mundo, con cuevas; las demás, con pruebas)
-  const cuevas = f.numero === 2 || f.numero === 4;
-  return { plantilla: 'plataformas', semilla: f.semilla, bioma: f.mundo.bioma, dificultad: f.dificultad, mundo: true, habilidades: f.mundo.nivel, ...(cuevas ? { cuevas: true } : { pruebas: true }) };
+  // (pruebas: de 6 a 10 pruebas en estanques según la dificultad; cuevas: entre ellas, 1–2 montañas con túnel o
+  // desfiladeros)
+  return { plantilla: 'plataformas', semilla: f.semilla, bioma: f.mundo.bioma, dificultad: f.dificultad, mundo: true, habilidades: f.mundo.nivel, pruebas: true, cuevas: true };
 }
 
 // Tiempo para la estrella de tiempo: el del bot (que va derecho pero sin atajos) con un 30 % de margen, o, sin
