@@ -36,7 +36,8 @@ export class DibujoPruebas {
       barra: m(0xffffff, { map: texturaRayas('#e63946', '#f5f3ee', 10, true) }),
       saco: m(0xa8784a, { roughness: 0.95 }), cuerda: new THREE.LineBasicMaterial({ color: 0x3a2a1a }),
       bola: m(0xffffff, { map: texturaGajos(), roughness: 0.4 }), piston: m(C.morado), vastago: m(0xb8bcc6, { metalness: 0.6, roughness: 0.3 }),
-      pared: m(C.rosa), puertas: [m(C.rojo), m(C.amarillo), m(C.azul), m(C.verde)],
+      pared: m(C.rosa), valla: m(0xffffff, { map: texturaRayas('#e63946', '#f5f3ee', 4, true) }),
+      cristal: new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }), puertas: [m(C.rojo), m(C.amarillo), m(C.azul), m(C.verde)],
       ritmo: m(C.verde, { emissive: C.verde, emissiveIntensity: 0.6 }), agua: new THREE.MeshStandardMaterial({ color: 0x2a86c8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.82 }),
       barro: new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.6, transparent: true, opacity: 0.92 }),
       lava: new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff3a00, emissiveIntensity: 1.2 })
@@ -57,6 +58,19 @@ export class DibujoPruebas {
     if (partida.lab) for (const p of partida.lab.plataformas) todas.push([p, partida.lab.y - 3, null]);
     for (const [p, fondo] of todas) this.piezas.push(this._pieza(p, fondo));
     for (const pr of partida.pruebas) for (const r of pr.riesgos || []) this.riesgos.push(this._riesgo(r, pr));
+    // vallas de los platós (pr.muros, solo en la física): una barrera baja de rayas y, encima, un cristal que casi no
+    // se ve (el muro de la física es más alto: no se salta), todas en dos mallas instanciadas
+    const vallas = partida.pruebas.flatMap(pr => (pr.muros || []).map(q => [q, pr.plato.y]));
+    if (vallas.length) {
+      const caja = new THREE.BoxGeometry(1, 1, 1), baja = new THREE.InstancedMesh(caja, this.mat.valla, vallas.length), cristal = new THREE.InstancedMesh(caja, this.mat.cristal, vallas.length);
+      const o = new THREE.Object3D();
+      vallas.forEach(([q, y], k) => {
+        o.position.set(q.x, y + 0.45, q.z); o.rotation.set(0, q.rot || 0, 0); o.scale.set(q.ancho, 1.3, q.fondo); o.updateMatrix(); baja.setMatrixAt(k, o.matrix);
+        o.position.y = y + 2.35; o.scale.set(Math.min(q.ancho, 0.08), 2.5, q.fondo); o.updateMatrix(); cristal.setMatrixAt(k, o.matrix);
+      });
+      baja.receiveShadow = true; baja.castShadow = !this.movil; cristal.renderOrder = 2;
+      this.grupo.add(baja, cristal);
+    }
     if (partida.lab) for (const a of partida.lab.aguas) {
       const pl = partida.pruebas.find(pr => Math.hypot(pr.plato.x - a.x, pr.plato.z - a.z) < 1);
       const mat = a.lava ? this.mat.lava : pl && pl.plato.liquido === 'barro' ? this.mat.barro : this.mat.agua;

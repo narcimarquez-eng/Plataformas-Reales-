@@ -4,30 +4,43 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { Partida } from '../juego/nivel.js';
-import { jugarConBot } from '../juego/bot.js';
+import { jugarConBot, sinVuelta } from '../juego/bot.js';
 import { FASES, opcionesFase } from '../juego/fases.js';
 
 const require = createRequire(import.meta.url);
 const E = require('../js/escenario-core.js');
 
+// Caídas fuera de las pruebas (ninguna) y dentro (las pruebas tiran a propósito: alguna suelta), y golpes de los
+// bichos (los empujones de las pruebas no cuentan)
+function cuenta() {
+  const n = { fuera: 0, dentro: 0, golpes: 0, partida: null };
+  n.alEvento = (t, d) => {
+    if (t === 'reaparece' && d.tipo !== 'menu') { if (n.partida && n.partida.prueba && !n.partida.prueba.hecha) n.dentro++; else n.fuera++; }
+    if (t === 'golpe' && d.clase === 'patrulla') n.golpes++;
+  };
+  return n;
+}
+
 test('el bot pasa las 25 fases del juego sin caerse, esquivando los peligros y los enemigos', () => {
-  const mal = []; let peligros = 0, golpes = 0, bichos = 0;
+  const mal = []; let peligros = 0, golpes = 0, bichos = 0, enPruebas = 0;
   for (const f of FASES) {
     const esc = E.crear(opcionesFase(f));
     assert.ok(esc.juego && esc.juego.ruta, 'la versión de Mundos- copiada da la ruta (esc.juego.ruta)');
-    peligros += (esc.juego.peligros || []).length;
-    const pa = new Partida(E, esc, {}); bichos += pa.enemigos.bichos.length;
-    const r = jugarConBot(pa, esc.juego);
-    if (!r.llega || r.caidas) mal.push(`${f.id} (semilla ${f.semilla}): ${r.llega ? 'llega' : 'no llega'}, ${r.caidas} caídas`);
-    golpes += r.golpes;
+    const n = cuenta();
+    const pa = new Partida(E, esc, { alEvento: n.alEvento }); bichos += pa.enemigos.bichos.length; n.partida = pa; peligros += pa.peligros.length;
+    const r = jugarConBot(pa, pa.juego);
+    if (!r.llega || n.fuera || n.dentro > 4) mal.push(`${f.id} (semilla ${f.semilla}): ${r.llega ? 'llega' : 'no llega'}, ${n.fuera} caídas (y ${n.dentro} en las pruebas)`);
+    if (pa.pruebas.some(pr => !pr.hecha)) mal.push(`${f.id}: pruebas sin hacer`);
+    golpes += n.golpes; enPruebas += n.dentro;
   }
+  console.log(`   ${enPruebas} caídas en las pruebas de las 25 fases`);
   // los bichos reaccionan (y una bola de nieve puede alcanzar al bot quieto): algún golpe suelto, sin caerse
   // (los bichos reaccionan: el bot se lleva algún golpe suelto; como mucho uno por cada diez bichos)
   console.log(`   ${bichos} bichos y ${golpes} golpes en las 25 fases`);
   assert.ok(bichos >= 75, `solo ${bichos} bichos`);
   assert.ok(golpes <= Math.ceil(bichos / 10), `${golpes} golpes`);
   console.log(`   ${peligros} peligros en las 25 fases`);
-  assert.ok(peligros > 50, 'la versión de Mundos- pone peligros');
+  assert.ok(peligros > 50, 'peligros (los de las pruebas: brazos, sacos, bolas, pistones…)');
   assert.deepEqual(mal, [], 'fases que no se pasan (vuelve a elegir semillas con tools/elegir-semillas.mjs)');
 });
 
@@ -36,18 +49,21 @@ test('el bot coge las gemas de las 25 fases (desvíos por esc.juego.gemas), sin 
   const mal = [], junto = [];
   for (const f of FASES) {
     const esc = E.crear(opcionesFase(f));
-    const p = new Partida(E, esc, {});
-    const r = jugarConBot(p, esc.juego, { gemas: true });
-    if (!r.llega || r.caidas) mal.push(`${f.id}: ${r.llega ? 'llega' : 'no llega'}, ${r.caidas} caídas`);
+    const n = cuenta();
+    const p = new Partida(E, esc, { alEvento: n.alEvento }); n.partida = p;
+    const r = jugarConBot(p, p.juego, { gemas: true });
+    if (!r.llega || n.fuera || n.dentro > 4) mal.push(`${f.id}: ${r.llega ? 'llega' : 'no llega'}, ${n.fuera} caídas (y ${n.dentro} en las pruebas)`);
     const meta = esc.elementos.find(e => e.tipo === 'meta');
     for (const g of p.gemas) {
       const jg = (esc.juego.gemas || []).find(x => x.id === g.id);
       // un ramal que sale junto a la meta no se puede hacer sin cruzarla (pendiente en Mundos-)
       if (jg && Math.hypot(jg.desde.x - meta.x, jg.desde.z - meta.z) < 8) { junto.push(`${f.id}/${g.id}`); continue; }
+      // (ni las que no tienen vuelta: el último salto baja más de lo que se puede subir; pendiente en Mundos-)
+      if (jg && sinVuelta(jg)) { junto.push(`${f.id}/${g.id} (sin vuelta)`); continue; }
       total++; if (g.cogida) cogidas++; else mal.push(`${f.id}: no coge ${g.id}`);
     }
   }
-  if (junto.length) console.log(`   ${junto.length} gemas con el ramal junto a la meta (no cuentan): ${junto.join(' ')}`);
+  if (junto.length) console.log(`   ${junto.length} gemas con el ramal junto a la meta o sin vuelta (no cuentan): ${junto.join(' ')}`);
   console.log(`   gemas cogidas: ${cogidas}/${total}`);
   assert.deepEqual(mal, []);
 });

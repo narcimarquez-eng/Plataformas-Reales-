@@ -92,7 +92,15 @@ export class Partida {
     // circuito de pruebas: los platós de Mundos- (esc.juego.pruebas) o, para probar, los del laboratorio
     //   opts.laboratorio = { n, nombres: [...], dificultad }
     let extra = {}, lab = null;
-    const platos = (esc.juego && esc.juego.pruebas) || null;
+    // (el estanque de verdad es algo más grande que largo × ancho, con las esquinas redondeadas: se mide en el
+    // terreno dónde vuelve a estar a la altura de la orilla, por los dos ejes, y la prueba se monta en ese)
+    const platos = esc.juego && esc.juego.pruebas ? esc.juego.pruebas.map(pl => {
+      const h = (u, v) => E.alturaEn(esc, pl.x + pl.tx * u - pl.tz * v, pl.z + pl.tz * u + pl.tx * v);
+      const borde = (fu, fv, ini) => { let s = ini * 0.6; while (s < ini + 8 && h(fu * s, fv * s) < pl.y - 0.05) s += 0.1; return Math.max(ini, s); };
+      const uMas = borde(1, 0, pl.largo / 2), uMenos = borde(-1, 0, pl.largo / 2), du = (uMas - uMenos) / 2;
+      const ancho = 2 * Math.max(borde(0, 1, pl.ancho / 2), borde(0, -1, pl.ancho / 2));
+      return Object.assign({}, pl, { x: pl.x + pl.tx * du, z: pl.z + pl.tz * du, largo: uMas + uMenos, ancho });
+    }) : null;
     if (opts.laboratorio) {
       const ini = esc.elementos.find(e => e.tipo === 'inicio') || { x: 0, z: 0, rotY: 0 };
       // (por encima del terreno y de todo lo que haya: casas, plataformas…)
@@ -103,8 +111,28 @@ export class Partida {
     const d = opts.laboratorio && opts.laboratorio.dificultad != null ? opts.laboratorio.dificultad : (esc.juego && esc.juego.dificultad) || 0.5;
     this.pruebas = lab || platos ? montarPruebas(lab ? lab.platos : platos, d, (esc.terreno.gen && esc.terreno.gen.semilla) || 1, opts.laboratorio && opts.laboratorio.nombres) : [];
     if (this.pruebas.length) extra = { plataformas: this.pruebas.flatMap(p => p.plataformas).concat(lab ? lab.plataformas : []), aguas: lab ? lab.aguas : [] };
+    // platós de Mundos-: vallas a los dos lados del estanque, en su parte central (en las esquinas entra y sale el
+    // camino, cada vez por un sitio), y nunca donde pase el camino; si aun así se rodea, al llegar al final sin haber
+    // cruzado se vuelve al principio (_pruebas)
+    if (this.pruebas.length && !lab) {
+      const camino = esc.juego.ruta.filter(r => r.y != null);
+      for (const pr of this.pruebas) {
+        const pl = pr.plato, rot = Math.atan2(pl.tx, pl.tz), U = pl.largo / 2 - 3, V = pl.ancho / 2 + 0.4;
+        const en = (u, v) => ({ x: pl.x + pl.tx * u - pl.tz * v, z: pl.z + pl.tz * u + pl.tx * v });
+        pr.muros = [];
+        const n = Math.max(1, Math.round(2 * U)), largo = 2 * U / n;
+        for (const lado of [-1, 1]) for (let k = 0; k < n; k++) {
+          const q = en(-U + largo * (k + 0.5), lado * V);
+          if (camino.some(r => Math.hypot(r.x - q.x, r.z - q.z) < 1.6)) continue;
+          pr.muros.push({ id: `${pl.id}:valla${lado > 0 ? 'i' : 'd'}${k}`, ...q, rot, ancho: 0.4, fondo: largo + 0.02, arriba: pl.y + 7, abajo: pl.nivel - 2, forma: 'caja', estilo: 'valla' });
+        }
+        extra.plataformas.push(...pr.muros);
+      }
+    }
     this.lab = lab;
     this.mundo = mundoDeEscenario(E, esc, extra);
+    // en los estanques de las pruebas no se nada: se cae (y se vuelve al principio de la prueba)
+    for (const a of this.mundo.aguas) if (this.pruebas.some(pr => Math.abs((a.x - pr.plato.x) * pr.plato.tx + (a.z - pr.plato.z) * pr.plato.tz) < pr.plato.largo / 2 + 3 && Math.abs(-(a.x - pr.plato.x) * pr.plato.tz + (a.z - pr.plato.z) * pr.plato.tx) < pr.plato.ancho / 2 + 3)) a.nadable = false;
     const els = esc.elementos, alto = e => E.alturaEn(esc, e.x, e.z) + (e.y || 0);
     const inicio = els.find(e => e.tipo === 'inicio') || { x: 0, z: 0, rotY: 0 };
     this.inicio = { x: inicio.x, z: inicio.z, rumbo: (inicio.rotY || 0) * RAD, orden: 0 };
@@ -129,6 +157,16 @@ export class Partida {
     // el recorrido para el bot: el de Mundos-, o en el laboratorio una recta por andenes y platós con los caminos de
     // cada prueba como saltos
     this.juego = esc.juego;
+    // con platós de Mundos-: los caminos de las pruebas, como saltos en su sitio del recorrido
+    if (this.pruebas.length && !lab) {
+      const R = esc.juego.ruta, sDe = q => { let m = 0, md = Infinity; for (const r of R) { const dd = Math.hypot(r.x - q.x, r.z - q.z); if (dd < md) { md = dd; m = r.s; } } return m; };
+      // (los de Mundos- en su orden: la clave no baja nunca, p. ej. en las cajas apiladas de una entrada)
+      let sMax = -Infinity;
+      const todos = esc.juego.saltos.map((sl, k) => [(sMax = Math.max(sMax, sDe(sl.desde))) + k * 1e-6, sl]);
+      for (const pr of this.pruebas) pr.camino.forEach((sl, k) => todos.push([pr.plato.s0 + 1 + k * 0.01 + sDe(sl.desde) * 0, sl]));
+      todos.sort((a, b) => a[0] - b[0]);
+      this.juego = Object.assign({}, esc.juego, { saltos: todos.map(t => t[1]) });
+    }
     if (lab) {
       const ruta = [];
       for (let k = 0; k <= Math.floor(lab.total); k++) {
@@ -215,16 +253,28 @@ export class Partida {
   _pruebas(c) {
     for (const pr of this.pruebas) {
       const s = pr.plato.salida, l = pr.plato.llegada;
-      if (this.prueba !== pr && c.enSuelo && Math.hypot(c.pos.x - s.x, c.pos.z - s.z) < 2.5 && Math.abs(c.pos.y - s.y) < 1.5 && !pr.hecha) {
+      // empieza en su salida, o al entrar en la franja de antes del estanque
+      const du = (c.pos.x - pr.plato.x) * pr.plato.tx + (c.pos.z - pr.plato.z) * pr.plato.tz, dv = -(c.pos.x - pr.plato.x) * pr.plato.tz + (c.pos.z - pr.plato.z) * pr.plato.tx;
+      // (o ya encima del estanque, por la primera mitad, si ha entrado saltando)
+      const enFranja = du < 0 && du > -pr.plato.largo / 2 - 4 && Math.abs(dv) < pr.plato.ancho / 2 && c.pos.y > pr.plato.nivel;
+      if (this.prueba !== pr && !pr.hecha && ((c.enSuelo && Math.hypot(c.pos.x - s.x, c.pos.z - s.z) < 2.5 && Math.abs(c.pos.y - s.y) < 1.5) || (enFranja && Math.abs(c.pos.y - s.y) < 4))) {
         this.prueba = pr; pr.t0 = this.tiempo;
-        this.reaparicion = { x: s.x, z: s.z, y: s.y, rumbo: Math.atan2(pr.plato.tx, pr.plato.tz), orden: this.reaparicion.orden || 0 };
+        // (vuelta al principio de su camino: la salida de Mundos- puede quedar en la cuesta del estanque medido)
+        const ini = pr.camino[0].desde;
+        this.reaparicion = { x: ini.x, z: ini.z, y: ini.y, rumbo: Math.atan2(pr.plato.tx, pr.plato.tz), orden: this.reaparicion.orden || 0 };
+        // (modo ayuda: dentro de la prueba, el suelo firme que valga empieza en su salida)
+        this.seguros = [{ x: ini.x, z: ini.z, rumbo: this.reaparicion.rumbo, t: this.mundo.t - 1 }];
         this.alEvento('prueba', pr);
       }
-      // superada: de pie más allá del final del estanque (a lo largo) y cerca de su eje
+      // superada: de pie más allá del final del estanque (a lo largo) y cerca de su eje, habiéndolo cruzado (lo más
+      // lejos que ha llegado por encima del estanque, «avance»); sin cruzarlo, por la orilla, es un atajo: al principio
       const u = (c.pos.x - pr.plato.x) * pr.plato.tx + (c.pos.z - pr.plato.z) * pr.plato.tz, v = -(c.pos.x - pr.plato.x) * pr.plato.tz + (c.pos.z - pr.plato.z) * pr.plato.tx;
-      if (this.prueba === pr && !pr.hecha && c.enSuelo && u > pr.plato.largo / 2 - 0.3 && u < pr.plato.largo / 2 + 8 && Math.abs(v) < pr.plato.ancho / 2 + 2 && Math.abs(c.pos.y - l.y) < 4.5) {
-        pr.hecha = true; pr.tiempo = this.tiempo - pr.t0;
-        this.alEvento('prueba_hecha', pr);
+      if (this.prueba !== pr || pr.hecha) continue;
+      const L2 = pr.plato.largo / 2, W2 = pr.plato.ancho / 2;
+      if (Math.abs(u) < L2 && Math.abs(v) < W2 - 0.3 && c.pos.y > pr.plato.nivel) pr.avance = Math.max(pr.avance == null ? -Infinity : pr.avance, u);
+      if (c.enSuelo && u > L2 - 0.3 && u < L2 + 8 && Math.abs(c.pos.y - l.y) < 4.5) {
+        if (Math.abs(v) < W2 + 2 && pr.avance > L2 - 4) { pr.hecha = true; pr.tiempo = this.tiempo - pr.t0; const fin = pr.camino[pr.camino.length - 1].hasta; this.reaparicion = { x: fin.x, z: fin.z, y: fin.y, rumbo: this.reaparicion.rumbo, orden: this.reaparicion.orden || 0 }; this.alEvento('prueba_hecha', pr); }
+        else if (Math.abs(v) < W2 + 8 && !(pr.avance > L2 - 4)) this.caida('atajo');
       }
     }
     const t = tocarPuertas(this.pruebas, c);
@@ -268,9 +318,11 @@ export class Partida {
   // debajo del camino, que puede ser la cuesta de un hoyo). Se guardan los últimos 5 s.
   _apuntarSeguro(c, dt) {
     if ((this.tSeguro -= dt) > 0) return;
-    if (!c.enSuelo || c.modo !== 'suelo' || (c.plataforma && this.mundo.moviles.includes(c.plataforma))) return;
-    const m = this.hoyos && this.hoyos.ejeMin(c.pos.x, c.pos.z);
-    if (m != null && c.pos.y < m - 1) return;
+    if (!c.enSuelo || c.modo !== 'suelo' || (c.plataforma && (this.mundo.moviles.includes(c.plataforma) || c.plataforma.anim))) return;
+    // (en un plató, el camino no tiene altura sobre el estanque: ahí no se mira)
+    const enPlato = this.pruebas.some(pr => { const pl = pr.plato, dx = c.pos.x - pl.x, dz = c.pos.z - pl.z; return Math.abs(dx * pl.tx + dz * pl.tz) < pl.largo / 2 + 6 && Math.abs(-dx * pl.tz + dz * pl.tx) < pl.ancho / 2 + 6; });
+    const m = !enPlato && this.hoyos && this.hoyos.ejeMin(c.pos.x, c.pos.z);
+    if (m != null && m !== false && c.pos.y < m - 1) return;
     this.tSeguro = 0.25;
     this.seguros.push({ x: c.pos.x, z: c.pos.z, rumbo: c.rumbo, t: this.mundo.t });
     if (this.seguros.length > 20) this.seguros.shift();
@@ -280,7 +332,8 @@ export class Partida {
   caida(tipo) {
     this.caidas++;
     let r = this.reaparicion;
-    if (this.ayuda && tipo !== 'menu' && this.seguros.length) {
+    if (this.prueba && !this.prueba.hecha) this.prueba.avance = null;   // (la prueba, otra vez desde el principio)
+    if (this.ayuda && tipo !== 'menu' && tipo !== 'atajo' && this.seguros.length) {
       const antes = this.seguros.filter(q => this.mundo.t - q.t >= 1);
       const q = antes.length ? antes[antes.length - 1] : this.seguros[0];
       r = { x: q.x, z: q.z, rumbo: q.rumbo, orden: this.reaparicion.orden };

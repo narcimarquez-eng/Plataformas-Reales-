@@ -344,7 +344,8 @@ function verComoSePasa() {
   const c = partida.cuerpo;
   const d = demostracion(E, esc, fase.mundo.habilidades,
     { x: c.pos.x, y: c.pos.y, z: c.pos.z, rumbo: c.rumbo, t: partida.mundo.t, orden: partida.reaparicion.orden || 0, enSuelo: c.enSuelo,
-      fuera: partida.peligros.filter(q => !q.vivo).map(q => q.id), enemigos: partida.enemigos }, partida.reaparicion);
+      fuera: partida.peligros.filter(q => !q.vivo).map(q => q.id), enemigos: partida.enemigos,
+      prueba: partida.prueba && !partida.prueba.hecha ? partida.prueba.plato.id : null }, partida.reaparicion);
   $('btn-ver').hidden = true;
   if (!d) { aviso('Este tramo no sé enseñártelo 😅', 2); return; }
   // si empieza en el punto de control, el jugador va allí
@@ -455,7 +456,7 @@ function alEvento(tipo, d) {
       setTimeout(() => { $('fundido').classList.remove('negro'); }, 280);
       camCtl.colocar(partida.cuerpo); personaje.reiniciar(); guia.reiniciar(partida.cuerpo.pos);
       if (++caidasTramo >= 3 && !demo) $('btn-ver').hidden = false;
-      aviso({ agua: '¡Al agua!', hoyo: '¡Sin salida!', pinchos: '¡Pinchos!', fuego: '¡Quema!' }[d.tipo] || '¡Cuidado!', 1.2);
+      aviso({ agua: '¡Al agua!', hoyo: '¡Sin salida!', pinchos: '¡Pinchos!', fuego: '¡Quema!', atajo: '¡Sin atajos! Por la prueba' }[d.tipo] || '¡Cuidado!', 1.2);
       if (navigator.vibrate) navigator.vibrate(60);
       break;
     }

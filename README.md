@@ -38,15 +38,19 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **5 mundos × 5 fases**: Prado, Otoño, Desierto, Nieve y Volcán. Cada fase es una semilla fija del generador con
   el bioma del mundo y una dificultad que sube poco a poco de 0 (la primera del Prado: 200 m y 13 saltos) a 1 (la
   última del Volcán: 600 m y casi 60 saltos).
-- **Circuito de pruebas** (`juego/pruebas.js`, en marcha): 12 pruebas originales de cuatro familias, cada una en un
+- **Circuito de pruebas** (`juego/pruebas.js`): cada fase es una gymkana de 6 a 10 pruebas (más cuanto más difícil)
+  repartidas por el recorrido, sin repetir ninguna en la fase. 12 pruebas originales de cuatro familias, cada una en un
   «plató» (estanque entre una plataforma de salida y otra de llegada), con cartel, cronómetro y, si caes, vuelta al
   principio de esa prueba. Agua y equilibrio: *piedras traidoras* (algunas se hunden), *troncos locos* (giran y
   arrastran), *setas saltarinas*, *balancines*. Cosas que te tiran: *brazo barredor*, *sacos colgantes*, *bolas cuesta
   abajo*, *pistones*. Puertas y laberintos: *muro de puertas* (una buena por muro), *laberinto móvil*. Ritmo y
   velocidad: *cintas en contra*, *plataformas al ritmo* (una ola que se enciende y se apaga). La dificultad cambia
   medidas, velocidades y trampas, y el bot las pasa todas ([capturas](docs/capturas/pruebas.jpg)). Para probarlas
-  ya: `?fase=prado-2&laboratorio=todas&dif=0.5` (o `laboratorio=piedras,setas`), que las monta flotando delante de la
-  salida. En las fases, cuando Mundos- reserve los platós (encargo en marcha).
+  sueltas: `?fase=prado-2&laboratorio=todas&dif=0.5` (o `laboratorio=piedras,setas`), que las monta flotando delante
+  de la salida. En las fases van en los platós que reserva Mundos- (estanque de agua, barro o lava con gradas,
+  banderines y arco): la prueba se monta en el estanque medido en el terreno, con vallas de rayas a los lados (nunca
+  donde pasa el camino) y, si aun así se rodea por la orilla, al llegar al final sin cruzar se vuelve al principio
+  («¡Sin atajos!») ([capturas en las fases](docs/capturas/pruebas-en-fases.jpg)). Para hacer más: `node tools/vista-platos.mjs carpeta prado-1`.
 - **Formas de nivel** ([vistas aéreas](docs/capturas/formas-de-nivel.jpg)): según la semilla, la ruta va por una cresta,
   en zigzag por una ladera, por un valle, alrededor de un lago, en terrazas o en espiral alrededor de una montaña (en
   las 25 fases salen las seis). El pueblo, junto a la salida; la primera casa se sube de muchas maneras: rampa,

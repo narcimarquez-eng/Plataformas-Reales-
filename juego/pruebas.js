@@ -302,15 +302,12 @@ function salto(M, a, b, tipo) {
 // el camino del bot. elegir: lista de nombres (si no, por la semilla, sin repetir seguidas y de familias variadas).
 // ======================================================================================================================
 export function montarPruebas(platos, d, semilla, elegir) {
-  const r = azar(semilla), lista = [];
-  let antes = null;
+  const r = azar(hashTexto('pruebas:' + semilla)), lista = [];
+  // sin repetir en la fase (hay 12 y una fase tiene como mucho 10): una baraja
+  const baraja = NOMBRES_PRUEBA.slice();
+  for (let i = baraja.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [baraja[i], baraja[j]] = [baraja[j], baraja[i]]; }
   platos.forEach((pl, k) => {
-    let nombre = elegir && elegir[k % elegir.length];
-    if (!nombre) {
-      const opciones = NOMBRES_PRUEBA.filter(n => n !== antes && (k < 4 || !lista.slice(-3).some(x => x.nombre === n)));
-      nombre = opciones[Math.floor(r() * opciones.length)];
-    }
-    antes = nombre;
+    const nombre = (elegir && elegir[k % elegir.length]) || baraja[k % baraja.length];
     const M = marco(pl), def = PRUEBAS[nombre];
     const res = def.construir(pl, d, azar(hashTexto(pl.id + ':' + nombre) ^ semilla), M);
     lista.push({ plato: pl, nombre, titulo: def.nombre, texto: def.texto, familia: def.familia, orden: k + 1, ...res });

@@ -34,6 +34,7 @@ function plataformaDe(mundo, pt, t) {
 // Lista de puntos de paso: el eje (cada 2 m donde hay suelo) y, en cada salto, el despegue y el aterrizaje.
 // Si el salto sale de una plataforma o llega a una, se toma carrerilla desde su centro y se apunta a su centro:
 // así vale aunque la plataforma sea redonda (islotes y piedras) y el salto se haya medido hasta la esquina de su caja.
+export const sinVuelta = g => (g.saltos || []).some(sl => sl.subida < -1.6);
 export function planDeRuta(juego, mundo, opts = {}) {
   const ruta = juego.ruta, saltos = juego.saltos || [];
   // s de un punto: el del punto del eje más cercano
@@ -49,12 +50,14 @@ export function planDeRuta(juego, mundo, opts = {}) {
   const grietas = (juego.tramos || []).filter(t => t.tipo === 'grieta');
   let nGrieta = 0;
   const conSuelo = (i, paso) => { while (i >= 0 && i < ruta.length && ruta[i].y == null) i += paso; return ruta[Math.max(0, Math.min(ruta.length - 1, i))]; };
+  // (si un punto ya es suelo firme a su altura, se deja: está bien aunque el eje vaya por otro lado)
+  const firme = p => mundo && Math.abs(mundo.altura(p.x, p.z) - p.y) < 0.3;
   for (let k = 0; k < saltos.length; k++) {
     let sl = saltos[k];
     if (sl.tipo === 'grieta' && grietas[nGrieta]) {
       const t = grietas[nGrieta++];
       const a = conSuelo(Math.floor(t.s0), -1), b = conSuelo(Math.ceil(t.s1), 1);
-      const ok = d2(a, sl.desde) > 2.5;   // solo si el de Mundos- está fuera del eje
+      const ok = d2(a, sl.desde) > 2.5 && !(firme(sl.desde) && firme(sl.hasta));   // solo si el de Mundos- está fuera del eje (y no en suelo firme)
       if (ok) sl = Object.assign({}, sl, { desde: { x: a.x, y: a.y, z: a.z }, hasta: { x: b.x, y: b.y, z: b.z }, distancia: +d2(a, b).toFixed(2), corregido: true });
     }
     // despegue o llegada en el terreno lejos del eje (fuera del camino): el punto del eje con suelo más cercano
@@ -69,9 +72,9 @@ export function planDeRuta(juego, mundo, opts = {}) {
     const ant = saltos[k - 1], sig = saltos[k + 1];
     const primero = !ant || d2(ant.hasta, sl.desde) > 8, ultimo = !sig || d2(sig.desde, sl.hasta) > 8;
     // (los saltos de los elementos nuevos —móviles, trampolines, géiseres, tirolinas, nado— vienen bien medidos)
-    const clasico = !['moviles', 'trampolin', 'geiser', 'tirolina', 'nado', 'tejados', 'gema', 'acceso', 'andamio'].includes(sl.tipo);
-    if (clasico && primero && !plataformaDe(mundo, sl.desde)) { const q = ejeCerca(sl.desde, sAnt, -1); if (q) sl = Object.assign({}, sl, { desde: q, corregido: true }); }
-    if (clasico && ultimo && !plataformaDe(mundo, sl.hasta)) { const q = ejeCerca(sl.hasta, sAnt, 1); if (q) sl = Object.assign({}, sl, { hasta: q, corregido: true }); }
+    const clasico = !['moviles', 'trampolin', 'geiser', 'tirolina', 'nado', 'tejados', 'gema', 'acceso', 'andamio', 'apilado', 'prueba', 'andar', 'obstaculo'].includes(sl.tipo);
+    if (clasico && primero && !plataformaDe(mundo, sl.desde) && !firme(sl.desde)) { const q = ejeCerca(sl.desde, sAnt, -1); if (q) sl = Object.assign({}, sl, { desde: q, corregido: true }); }
+    if (clasico && ultimo && !plataformaDe(mundo, sl.hasta) && !firme(sl.hasta)) { const q = ejeCerca(sl.hasta, sAnt, 1); if (q) sl = Object.assign({}, sl, { hasta: q, corregido: true }); }
     const s0 = sDe(sl.desde, sAnt);
     let s1 = Math.max(s0, sDe(sl.hasta, s0));
     // al acabar una cadena (la última piedra a la orilla), se vuelve al eje pasado el final del tramo
@@ -156,6 +159,8 @@ export function planDeRuta(juego, mundo, opts = {}) {
     dir.x /= l; dir.z /= l;
     // plataformas largas (más de 2,5 m del borde al centro): se apunta un poco dentro del borde, no al centro
     if (pHasta && Math.hypot(pHasta.x - sl.hasta.x, pHasta.z - sl.hasta.z) > 2.5) caer = { x: sl.hasta.x + dir.x * 0.9, z: sl.hasta.z + dir.z * 0.9 };
+    // (pruebas: cada una ya da el punto bueno, p. ej. delante de la puerta que se abre)
+    if (sl.tipo === 'prueba' && pHasta && !pHasta.p.mov) caer = { x: sl.hasta.x + dir.x * 0.3, z: sl.hasta.z + dir.z * 0.3 };
     // al terreno: siguiendo el salto, 1,4 m dentro de la orilla
     if (!caer) caer = { x: sl.hasta.x + dir.x * 1.4, z: sl.hasta.z + dir.z * 1.4 };
     // despegue: en el borde de la plataforma (o el que da Mundos- si sale del terreno); a la tirolina, junto al poste
@@ -168,6 +173,8 @@ export function planDeRuta(juego, mundo, opts = {}) {
       rDesde = (q.forma === 'elipse' ? 1 / Math.hypot(lx / a, lz / b) : Math.min(Math.abs(lx) > 1e-6 ? a / Math.abs(lx) : 1e9, Math.abs(lz) > 1e-6 ? b / Math.abs(lz) : 1e9)) - 0.3;
       desde = { x: pDesde.x + dir.x * rDesde, z: pDesde.z + dir.z * rDesde };
     }
+    // (despegue desde el terreno en el mismo borde, donde ya baja: un poco atrás, hasta el último suelo a su altura)
+    if (!pDesde && mundo && sl.tipo !== 'tirolina') for (let k = 0; k < 15 && mundo.altura(desde.x, desde.z) < sl.desde.y - 0.2; k++) { desde.x -= dir.x * 0.1; desde.z -= dir.z * 0.1; }
     const atras = sl.distancia > 0.5 && sl.tipo !== 'muro' ? 3 : 1.5;
     const carrera = pDesde ? (rDesde > 2.2 ? { x: desde.x - dir.x * Math.min(3, 2 * rDesde - 0.6), z: desde.z - dir.z * Math.min(3, 2 * rDesde - 0.6) } : { x: pDesde.x - dir.x * 0.6, z: pDesde.z - dir.z * 0.6 })
       : { x: desde.x - dir.x * atras, z: desde.z - dir.z * atras };
@@ -177,7 +184,8 @@ export function planDeRuta(juego, mundo, opts = {}) {
     P.push(pega({ x: caer.x, z: caer.z, y: sl.hasta.y, tipo: 'caer' }, pHasta));
   };
   // desvío a una gema (esc.juego.gemas): del eje al ramal de islotes, la gema y vuelta por el mismo camino
-  const gemas = opts.gemas ? (juego.gemas || []).slice() : [];
+  // (sin las que no tienen vuelta: un último salto que baja más de lo que se puede subir; pendiente en Mundos-)
+  const gemas = opts.gemas ? (juego.gemas || []).filter(g => !sinVuelta(g)) : [];
   const desvio = (g) => {
     const d = g.desde;
     P.push({ x: d.x, z: d.z, y: d.y, tipo: 'eje' });
@@ -252,6 +260,9 @@ export class Bot {
   recolocar(pos, desde = 0, hasta = this.plan.length) {
     let mejor = Math.max(0, desde), md = Infinity;
     for (let i = Math.max(0, desde); i < Math.min(this.plan.length, hasta); i++) { const d = d2(donde(this.plan[i]), pos) + Math.abs(this.plan[i].y - pos.y) * 2; if (d < md) { md = d; mejor = i; } }
+    // ya en el punto de caída de un salto (reaparece en la llegada de una prueba, p. ej.): a lo siguiente
+    const pm = this.plan[mejor];
+    if (pm && pm.tipo === 'caer' && d2(donde(pm), pos) < 1.5 && Math.abs(pm.y - pos.y) < 1) { this.i = mejor + 1; this.enSalto = null; return; }
     // si el más cercano es parte de un salto, empieza por su carrera
     while (mejor > 0 && this.plan[mejor].tipo !== 'eje' && this.plan[mejor].tipo !== 'carrera') mejor--;
     this.i = mejor; this.enSalto = null;
@@ -318,7 +329,8 @@ export class Bot {
     if (c.enSuelo && e.saltoPulsado && !e.agachar) {
       const lista = cercanos(this.peligros, c.pos.x, c.pos.z, 13), l = Math.hypot(e.x, e.z);
       const ch = (lista.length || this._hayEnemigos(c)) && l > 0.1 && this._choque(c, e.x / l, e.z / l, true, lista, false);
-      if (ch) return { x: 0, z: 0, salto: false, saltoPulsado: false };
+      // (y el salto, sin empezar: si no, en el paso siguiente iría hacia la caída sin haber saltado)
+      if (ch) { if (this.enSalto && this.tSalto === 0) this.enSalto = null; return { x: 0, z: 0, salto: false, saltoPulsado: false }; }
     }
     if (!c.enSuelo || c.modo !== 'suelo' || e.salto || e.agachar || this.enSalto) return e;
     const l = Math.hypot(e.x, e.z);
@@ -335,6 +347,13 @@ export class Bot {
     }
     const ux = e.x / l, uz = e.z / l, ch = this._choque(c, ux, uz, false, lista);
     if (!ch) return e;
+    // muros que se mueven en fila (pistones): si el choque es con uno de más allá y los de antes dejan pasar, se
+    // avanza hasta el hueco entre ellos (allí ya esperará al siguiente)
+    if (ch.pz.clase === 'muro') {
+      const ade = pz => (pz.cx - c.pos.x) * ux + (pz.cz - c.pos.z) * uz, dCh = ade(ch.pz);
+      const antes = lista.filter(pz => pz !== ch.pz && pz.clase === 'muro' && ade(pz) > -1 && ade(pz) < dCh - 1);
+      if (antes.length && !this._choque(c, ux, uz, false, antes)) return e;
+    }
     // se saltan los bichos, las rocas y los pinchos (bajos); el fuego (alto) y el péndulo se esperan
     const saltable = ch.pz.clase === 'enemigo' || ch.pz.clase === 'rodante' || ch.pz.clase === 'pinchos' || ch.pz.clase === 'barra';
     if (saltable && ch.t < 0.45 && !this._choque(c, ux, uz, true, lista)) {

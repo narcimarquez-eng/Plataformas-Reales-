@@ -22,6 +22,8 @@ const POR_MUNDO = ['escarabajo', 'erizo', 'escorpion', 'pinguino', 'golem'];
 const BIOMA = { templado: 0, otono: 1, desierto: 2, nevado: 3, volcanico: 4 };
 const G_NIEVE = 14, V_NIEVE = 9, R_NIEVE = 0.28, V_ONDA = 6.5, R_ONDA_MAX = 6;
 
+// (de la semilla del nivel, no de esc.id: ese lo pone Mundos- al azar en cada carga)
+const semillaDe = esc => String((esc.terreno && esc.terreno.gen && esc.terreno.gen.semilla) || 1) + ':' + String(esc.juego && esc.juego.dificultad);
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 // El bicho de una patrulla: el del mundo, más a menudo; y alguno de los mundos de antes
 export function tipoDe(id, bioma) {
@@ -211,7 +213,7 @@ export function patrullasExtra(esc) {
   const cand = [];
   for (let i = 15; i + 10 < R.length; i++) {
     const t = tramoDe(R[i].s); if (!t || !(t.tipo === 'llano' || t.tipo === 'rampa')) continue;
-    const largo = 4 + (hash(esc.id + ':' + i) % 3);
+    const largo = 4 + (hash(semillaDe(esc) + ':' + i) % 3);
     let ok = true;
     for (let k = i; k <= i + largo && ok; k++) { const q = R[k], tk = tramoDe(q.s); ok = q.y != null && tk && (tk.tipo === 'llano' || tk.tipo === 'rampa') && libre(q); }
     if (ok) cand.push([i, i + largo]);
@@ -220,7 +222,7 @@ export function patrullasExtra(esc) {
   // repartidas por el recorrido: se van cogiendo huecos en orden, separados
   const paso = Math.max(1, Math.floor(cand.length / quiere));
   const orden = [];
-  for (let k = hash(String(esc.id)) % paso; k < cand.length; k += paso) orden.push(k);
+  for (let k = hash(semillaDe(esc)) % paso; k < cand.length; k += paso) orden.push(k);
   for (let k = 0; k < cand.length; k++) orden.push(k);   // (y si faltan, cualquier otro hueco libre)
   for (const k of orden) {
     if (elegidos.length >= quiere) break;

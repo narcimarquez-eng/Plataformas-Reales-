@@ -267,10 +267,10 @@ test('modo ayuda: al caer vuelve al último suelo firme, no al punto de control'
   const { FASES, opcionesFase } = await import('../juego/fases.js');
   const { createRequire } = await import('node:module');
   const E = createRequire(import.meta.url)('../js/escenario-core.js');
-  const esc = E.crear(opcionesFase(FASES[2]));
+  const esc = E.crear({ ...opcionesFase(FASES[2]), pruebas: false });   // (sin el circuito: en una prueba, a su salida)
   for (const ayuda of [false, true]) {
     const p = new Partida(E, esc, { ayuda });
-    jugarConBot(p, esc.juego, { tMax: 25 });   // un trozo de la fase
+    jugarConBot(p, p.juego, { tMax: 25 });   // un trozo de la fase
     const antes = { ...p.cuerpo.pos };
     p.caida('vacio');
     const d = Math.hypot(p.cuerpo.pos.x - antes.x, p.cuerpo.pos.z - antes.z);
@@ -292,9 +292,9 @@ test('«ver cómo se pasa»: el bot pasa el tramo desde un punto de la fase sin 
   for (const f of [FASES[4], FASES[12], FASES[20]]) {
     const esc = E.crear(opcionesFase(f));
     const p = new Partida(E, esc, { habilidades: f.mundo.habilidades });
-    jugarConBot(p, esc.juego, { tMax: 30 });
+    jugarConBot(p, p.juego, { tMax: 30 });
     const c = p.cuerpo;
-    const d = demostracion(E, esc, f.mundo.habilidades, { x: c.pos.x, y: c.pos.y, z: c.pos.z, rumbo: c.rumbo, t: p.mundo.t, orden: p.reaparicion.orden, enSuelo: c.enSuelo }, p.reaparicion);
+    const d = demostracion(E, esc, f.mundo.habilidades, { x: c.pos.x, y: c.pos.y, z: c.pos.z, rumbo: c.rumbo, t: p.mundo.t, orden: p.reaparicion.orden, enSuelo: c.enSuelo, prueba: p.prueba && !p.prueba.hecha ? p.prueba.plato.id : null }, p.reaparicion);
     assert.ok(d, `${f.id}: sin demostración`);
     const o = d.desdeControl ? p.reaparicion : c.pos, e0 = estadoFantasma(d, 0), e1 = estadoFantasma(d, d.tiempo);
     assert.ok(Math.hypot(e0.pos.x - o.x, e0.pos.z - o.z) < 1, 'empieza donde está el jugador (o en su punto de control)');

@@ -59,7 +59,7 @@ test('rodante, péndulo, pinchos y llamarada', () => {
 
 test('en una partida: pinchos al punto de control; las patrullas ya no son peligros, son enemigos', () => {
   const f = FASES.find(x => x.id === 'desierto-2');
-  const esc = E.crear(opcionesFase(f)), ev = [];
+  const esc = E.crear({ ...opcionesFase(f), pruebas: false }), ev = [];   // (sin el circuito: los peligros de Mundos-)
   const p = new Partida(E, esc, { habilidades: f.mundo.habilidades, alEvento: (t, d) => ev.push(t) });
   assert.ok(!p.peligros.some(q => q.clase === 'patrulla'), 'patrullas fuera de los peligros');
   assert.ok(p.enemigos.bichos.length > 0, 'y dentro de los enemigos');
