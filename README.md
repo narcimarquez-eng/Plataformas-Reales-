@@ -60,7 +60,9 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   una escalera y repisas en zigzag hasta la meta, arriba. Por el camino, pasillos de sillería con antorchas, salas con
   un foso y su puente levadizo, y rastrillos que suben y bajan con su ritmo. Rastrillos y puente son de la física (se
   mueven con `Escenario.estadoMecanismo`): cerrado no se pasa, alzado no se pisa; el bot espera a que estén abiertos
-  el rato de cruzar. Pendiente: castillos y ruinas de decorado.
+  el rato de cruzar.
+- **Castillos de decorado** (castillos parte 3): en lo alto de las colinas, lejos del camino, castillos con su
+  torre y bandera, ruinas y murallas que siguen el terreno (unos 3 por fase); solo se ven.
 - **Rulo, el armadillo** (personaje propio; [capturas](docs/capturas/armadillo.jpg)): modelado y animado con
   Blender por `tools/personajes/armadillo.py` (por piezas, como los enemigos; ~250 KB). Tiene la habilidad *rodar*:
   agachándose mientras anda se hace bola, rueda hasta 15 m/s (corriendo se va a 8,5), acelera cuesta abajo, se dirige
