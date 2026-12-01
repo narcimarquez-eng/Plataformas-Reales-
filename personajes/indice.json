@@ -1,5 +1,18 @@
 [
   {
+    "id": "armadillo",
+    "archivo": "personajes/armadillo.glb",
+    "miniatura": "personajes/miniaturas/armadillo.jpg",
+    "nombre": "Rulo, el armadillo",
+    "genero": "",
+    "kb": 250,
+    "habilidades": [
+      "rodar"
+    ],
+    "propio": true,
+    "texto": "Rueda hecho bola: agáchate mientras corres. ¡Tumba a los bichos!"
+  },
+  {
     "id": "streetwear",
     "archivo": "personajes/streetwear.glb",
     "miniatura": "personajes/miniaturas/streetwear.jpg",

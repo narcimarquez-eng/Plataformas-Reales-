@@ -29,11 +29,12 @@ test('las fases no se parecen entre sí: comienzos, finales y cumbres variados',
   assert.deepEqual([...cum].sort(), ['meseta', 'mirador', 'pico']);
 });
 
-test('personajes: 4 abiertos al empezar; los demás se ganan con estrellas o gemas', async () => {
+test('personajes: 5 abiertos al empezar (4 aldeanos y el armadillo); los demás se ganan con estrellas o gemas', async () => {
   const { personajeAbierto, totales, DESBLOQUEOS } = await import('../juego/fases.js');
   const indice = JSON.parse((await import('node:fs')).readFileSync(new URL('../personajes/indice.json', import.meta.url)));
   const nuevo = { fases: {} };
-  assert.equal(indice.filter(p => personajeAbierto(nuevo, p.id)).length, 4);
+  assert.equal(indice.filter(p => personajeAbierto(nuevo, p.id)).length, 5);
+  assert.ok(personajeAbierto(nuevo, 'armadillo'), 'el armadillo, desde el principio');
   for (const id of Object.keys(DESBLOQUEOS)) assert.ok(indice.some(p => p.id === id), `no existe ${id}`);
   // todo conseguido: todos abiertos; las fases aleatorias no cuentan
   const todo = { fases: Object.fromEntries(FASES.map(f => [f.id, { estrellas: 3, gemas: ['a', 'b', 'c'] }])) };

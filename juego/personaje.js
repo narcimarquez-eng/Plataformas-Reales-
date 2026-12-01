@@ -151,6 +151,12 @@ export class Personaje {
     this.mezclador.update(dt);
     // retoques por código, encima de la animación
     const H = this.huesos;
+    // el armadillo hecho bola: la bola gira con lo que avanza (rodando, deslizándose o en una voltereta)
+    if (H.bola) {
+      const vh = Math.hypot(c.vel.x, c.vel.z);
+      if (c.modo === 'desliza' || c.agachado) this.giroBola = (this.giroBola || 0) - vh * dt / 0.42;
+      if (c.modo === 'desliza' || c.agachado) H.bola.rotation.x = this.giroBola;
+    }
     if (H.Shoulder_L) {
       // caída larga: vaivén de brazos y piernas
       if (!c.enSuelo && c.modo === 'aire' && !c.planeando && c.vel.y < -6) {

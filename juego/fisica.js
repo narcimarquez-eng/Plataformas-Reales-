@@ -61,7 +61,9 @@ export const AJUSTES = {
   NADO_VEL: 3.5, NADO_ACEL: 12, NADO_HONDO: 1.25,   // m bajo la superficie a los que flotan los pies
   NADO_SALTO: 1.7,        // m que sube la brazada para salir (llega a orillas de 0,6 m sobre el agua)
   // deslizar: tracción (× la aceleración en el suelo) y empuje cuesta abajo
-  TRACCION: { hielo: 0.12, arena: 0.45, barro: 0.3, hierba: 0.6, desliza: 0.08 },
+  TRACCION: { hielo: 0.12, arena: 0.45, barro: 0.3, hierba: 0.6, desliza: 0.08, rodar: 0.55 },
+  // rodar (el armadillo): se hace bola agachándose a más de RODAR_VEL_MIN y rueda hasta RODAR_VEL m/s
+  RODAR_VEL_MIN: 1.5, RODAR_VEL: 15,
   EMPUJE_CUESTA: 18,      // m/s² por unidad de pendiente (tangente)
   DESLIZA_VEL_MIN: 6,     // m/s para empezar a deslizarse agachado
   // potenciador de velocidad
@@ -362,7 +364,8 @@ function pasoNormal(c, e, mundo, dt, ev) {
   const [gx, gz] = enSuelo ? pendienteSuelo(mundo, c.pos.x, c.pos.z) : [0, 0];
   const cuesta = Math.hypot(gx, gz);
   if (enSuelo) {
-    const empieza = (e.agachar && vh > A.DESLIZA_VEL_MIN) || (zona && cuesta > 0.2);
+    // (con «rodar», el armadillo se hace bola en cuanto se agacha andando)
+    const empieza = (e.agachar && vh > (tiene(c, 'rodar') ? A.RODAR_VEL_MIN : A.DESLIZA_VEL_MIN)) || (zona && cuesta > 0.2);
     if (c.modo === 'suelo' && empieza) { c.modo = 'desliza'; ev.push('desliza'); }
     else if (c.modo === 'desliza' && !(zona && cuesta > 0.2) && (!e.agachar || vh < 1.5)) c.modo = 'suelo';
   }
@@ -370,12 +373,14 @@ function pasoNormal(c, e, mundo, dt, ev) {
   // 2. Velocidad horizontal
   if (c.modo === 'desliza') {
     // poca tracción, empuje cuesta abajo; con la habilidad «deslizar» se dirige mejor
-    const trac = zona ? A.TRACCION[zona] || 0.3 : A.TRACCION.desliza;
-    const control = tiene(c, 'deslizar') ? 1 : 0.5;
+    // rodando hecho bola: buena tracción, acelera hasta RODAR_VEL y se dirige bien
+    const rueda = tiene(c, 'rodar');
+    const trac = rueda ? A.TRACCION.rodar : zona ? A.TRACCION[zona] || 0.3 : A.TRACCION.desliza;
+    const control = rueda || tiene(c, 'deslizar') ? 1 : 0.5;
     const ax = ix * velMax * 2 * trac * control - gx * A.EMPUJE_CUESTA - c.vel.x * 0.15;
     const az = iz * velMax * 2 * trac * control - gz * A.EMPUJE_CUESTA - c.vel.z * 0.15;
     c.vel.x += ax * dt; c.vel.z += az * dt;
-    const v = Math.hypot(c.vel.x, c.vel.z), vmax = 18;
+    const v = Math.hypot(c.vel.x, c.vel.z), vmax = rueda ? A.RODAR_VEL : 18;
     if (v > vmax) { c.vel.x *= vmax / v; c.vel.z *= vmax / v; }
     if (v > 0.5) c.rumbo = Math.atan2(c.vel.x, c.vel.z);
   } else {

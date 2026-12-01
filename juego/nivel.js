@@ -6,7 +6,7 @@
 //   trampolin, geiser, zona_deslizar, viento, tirolina, potenciador, gema, rampa, escalera_mano, y esc.juego.solidos
 //   (casas, escaleras de piedra, tablones de andamio).
 // Si una versión de Mundos- no trae alguno, simplemente no aparece.
-import { crearMundo, crearCuerpo, situar, pasoFisica, sueloBajo, empujar, rebotar } from './fisica.js';
+import { crearMundo, crearCuerpo, situar, pasoFisica, sueloBajo, empujar, rebotar, tiene } from './fisica.js';
 import { crearPeligros, contacto, cercanos } from './peligros.js';
 import { Enemigos, patrullasExtra } from './enemigos.js';
 import { montarPruebas, laboratorio, tocarPuertas } from './pruebas.js';
@@ -296,8 +296,10 @@ export class Partida {
     en.eventos.length = 0;
     const r = en.contacto(c.pos, c.vel.y);
     if (!r) return;
-    if (r.tipo === 'pisoton') {
-      en.quitar(r.e); this.pisotones++; rebotar(c);
+    // (rodando hecho bola, el armadillo los tumba sin rebotar)
+    const bola = c.modo === 'desliza' && tiene(c, 'rodar') && !(r.e && r.e.tipo === 'erizo' && r.e.estado === 'erizado');   // (contra un erizo hecho bola de púas, no)
+    if (r.tipo === 'pisoton' || (bola && r.e)) {
+      en.quitar(r.e); this.pisotones++; if (!bola) rebotar(c);
       this.alEvento('pisoton', { id: r.e.id, clase: 'patrulla', bicho: r.e.tipo, x: c.pos.x, y: c.pos.y, z: c.pos.z });
     } else if (!(c.tGolpe > 0)) {
       this.golpes++; empujar(c, r.dx, r.dz, r.fuerza, r.sube);

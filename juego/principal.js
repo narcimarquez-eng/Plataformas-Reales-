@@ -165,9 +165,11 @@ function pintarPersonajes() {
     const abierto = personajeAbierto(progreso, p.id, t) || p.id === progreso.personaje;
     const b = document.createElement('button');
     b.className = 'tarjeta' + (p.id === progreso.personaje ? ' elegido' : '') + (abierto ? '' : ' cerrado'); b.disabled = !abierto;
-    b.innerHTML = `<img src="${p.miniatura}" alt="" loading="lazy"><span class="detalle">${abierto ? p.nombre : '🔒 ' + textoRequisito(p.id)}</span>`;
+    b.innerHTML = `<img src="${p.miniatura}" alt="" loading="lazy"><span class="detalle">${abierto ? p.nombre + (p.habilidades ? ' ⚡' : '') : '🔒 ' + textoRequisito(p.id)}</span>`; if (p.texto) b.title = p.texto;
     b.onclick = async () => {
       sonido.clic(); progreso.personaje = p.id; guardarProgreso(progreso); pintarPersonajes();
+      // (los que tienen algo especial lo dicen al elegirlos)
+      if (p.texto) aviso(p.texto, 3);
       await cargarPersonaje();
     };
     l.appendChild(b);
@@ -296,7 +298,9 @@ async function empezarFase(f) {
   jugar();
 }
 function nuevaPartida() {
-  const p = new Partida(E, esc, { alEvento, habilidades: fase.mundo.habilidades, ayuda: ajustes.ayuda,
+  // (las habilidades del mundo y las del personaje: el armadillo rueda)
+  const elegido = personajes.find(x => x.id === progreso.personaje) || personajes[0] || {};
+  const p = new Partida(E, esc, { alEvento, habilidades: fase.mundo.habilidades.concat(elegido.habilidades || []), ayuda: ajustes.ayuda,
     laboratorio: labNombres ? { nombres: labNombres, dificultad: +(params.get('dif') || fase.dificultad || 0.5) } : null });
   dibujoPruebas.poner(p);
   demo = null; caidasTramo = 0; guiaFantasma.visible = false; $('btn-ver').hidden = true;

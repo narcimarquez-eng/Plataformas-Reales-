@@ -303,3 +303,30 @@ test('«ver cómo se pasa»: el bot pasa el tramo desde un punto de la fase sin 
   }
   assert.equal(hechas, 3);
 });
+
+test('rodar (el armadillo): agachado andando se hace bola y rueda más deprisa que corriendo; sin la habilidad, no', () => {
+  const mundo = crearMundo({ altura: () => 0 });
+  const prueba = (hab) => {
+    const c = cuerpo(mundo, 0, 0, hab); let vMax = 0, bola = false;
+    simular(mundo, c, (c, t) => { vMax = Math.max(vMax, Math.hypot(c.vel.x, c.vel.z)); bola = bola || c.modo === 'desliza'; return { x: 0, z: 1, agachar: t > 0.3 }; }, 4);
+    return { vMax, bola };
+  };
+  const con = prueba(['rodar']), sin = prueba([]);
+  assert.ok(con.bola && con.vMax > AJUSTES.VEL_MAX * 1.5, `rodando: ${con.vMax.toFixed(1)} m/s`);
+  assert.ok(sin.vMax <= AJUSTES.VEL_MAX + 0.1, `sin la habilidad: ${sin.vMax.toFixed(1)} m/s`);
+});
+
+test('rodando hecho bola, el armadillo tumba a los bichos que se encuentra (sin rebotar)', async () => {
+  const { Partida } = await import('../juego/nivel.js');
+  const { FASES, opcionesFase } = await import('../juego/fases.js');
+  const { createRequire } = await import('node:module');
+  const E = createRequire(import.meta.url)('../js/escenario-core.js');
+  const f = FASES[0], esc = E.crear(opcionesFase(f)), ev = [];
+  const p = new Partida(E, esc, { habilidades: ['rodar'], alEvento: (t, d) => ev.push([t, d]) });
+  const b = p.enemigos.bichos.find(e => e.vivo && e.tipo !== 'erizo'), c = p.cuerpo;
+  // rodando, justo delante del bicho y yendo hacia él
+  situar(c, p.mundo, b.x - 1.2, b.z, Math.PI / 2, b.y); c.modo = 'desliza'; c.vel.x = 10; c.vel.z = 0;
+  for (let k = 0; k < 40 && b.vivo; k++) p.paso({ x: 1, z: 0, agachar: true, salto: false, saltoPulsado: false }, 1 / 120);
+  assert.ok(!b.vivo, 'el bicho, tumbado');
+  assert.ok(ev.some(([t]) => t === 'pisoton') && !ev.some(([t]) => t === 'golpe'), 'sin golpe');
+});

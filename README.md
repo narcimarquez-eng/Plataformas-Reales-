@@ -51,6 +51,12 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   `laboratorio=piedras,setas`). En las fases van en los estanques que reserva Mundos- (su feria de gradas, banderines
   y arco no se pone): si se rodea el estanque saltando el murete, al llegar al final sin cruzar se vuelve al principio
   («¡Sin atajos!») ([capturas](docs/capturas/pruebas-en-fases.jpg)). Para hacer más: `node tools/vista-platos.mjs carpeta desierto-1`.
+- **Rulo, el armadillo** (personaje propio; [capturas](docs/capturas/armadillo.jpg)): modelado y animado con
+  Blender por `tools/personajes/armadillo.py` (por piezas, como los enemigos; ~250 KB). Tiene la habilidad *rodar*:
+  agachándose mientras anda se hace bola, rueda hasta 15 m/s (corriendo se va a 8,5), acelera cuesta abajo, se dirige
+  bien y tumba a los bichos que se encuentra (salvo a un erizo hecho bola de púas). Las voltereta y el doble salto,
+  hecho bola también. Se elige en el menú de personajes (⚡); `personajes/indice.json` lo marca `propio` para que
+  `tools/preparar-personajes.mjs` no lo borre al rehacer los aldeanos.
 - **Montañas con cueva y desfiladeros** (Mundos-, opción `cuevas`; [capturas](docs/capturas/cuevas-y-desfiladeros.jpg)):
   el camino atraviesa montañas por túneles (de 3,4 a 4,6 m, con tramos estrechos de 1,3 m, salas con un foso que
   saltar, peldaños y antorchas; los largos, a oscuras) y pasa por gargantas entre paredes de 8–12 m con pasos donde

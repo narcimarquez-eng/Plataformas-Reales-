@@ -55,4 +55,8 @@ for (const p of exportados) {
   if (fs.existsSync(mini)) { fs.mkdirSync(path.join(DESTINO, 'miniaturas'), { recursive: true }); fs.copyFileSync(mini, path.join(DESTINO, 'miniaturas', id + '.jpg')); }
   indice.push({ id, archivo: 'personajes/' + p.archivo, miniatura: 'personajes/miniaturas/' + id + '.jpg', nombre: p.nombre.replace(/ \/.*/, ''), genero: p.genero, kb });
 }
-if (!SOLO) fs.writeFileSync(path.join(DESTINO, 'indice.json'), JSON.stringify(indice, null, 2));
+// (los personajes propios del juego, como el armadillo de tools/personajes/, se conservan: «propio»)
+if (!SOLO) {
+  const antes = fs.existsSync(path.join(DESTINO, 'indice.json')) ? JSON.parse(fs.readFileSync(path.join(DESTINO, 'indice.json'), 'utf8')) : [];
+  fs.writeFileSync(path.join(DESTINO, 'indice.json'), JSON.stringify(indice.concat(antes.filter(p => p.propio)), null, 2));
+}
