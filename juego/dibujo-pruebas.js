@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 // Fotos de la copia de Mundos- (assets/), con la misma carpeta base que su escena
-const ruta = r => (globalThis.MUNDOS_BASE || '') + r;
+const ruta = r => (r.startsWith('polyhaven/') ? '' : globalThis.MUNDOS_BASE || '') + r;
 const fotos = new Map();
 function foto(r) {
   if (!fotos.has(r)) {
@@ -40,32 +40,43 @@ function cajaRugosa(an, al, fo, amp = 0.14) {
   g.computeVertexNormals();
   return g;
 }
-// Roca y suelo de cada bioma (los de sus islotes; si no hay, estos)
-const ROCA = { templado: 'granito', otono: 'musgo', desierto: 'ocre', nevado: 'gris', volcanico: 'oscura' };
-const SUELO = { templado: ['cesped', '#ffffff'], otono: ['cesped', '#f2d6a2'], desierto: ['ocre', '#e8d2a0'], nevado: ['gris', '#f4f7fb'], volcanico: ['oscura', '#8a7a70'] };
+// Texturas de Poly Haven (polyhaven.com, CC0; las baja tools/polyhaven.mjs a polyhaven/<id>/, y polyhaven/texturas.json
+// dice cuál es cada una y de quién): roca y suelo de cada bioma, tablones, corteza y madera
+const PH = {
+  roca: { templado: 'rock_wall_02', otono: 'mossy_rock', desierto: 'sandstone_cracks', nevado: 'rock_boulder_dry', volcanico: 'cliff_side' },
+  suelo: { templado: 'leafy_grass', otono: 'leaves_forest_ground', desierto: 'coast_sand_01', nevado: 'snow_02', volcanico: 'burned_ground_01' },
+  tablon: 'weathered_brown_planks', corteza: 'bark_brown_02', madera: 'rough_wood'
+};
+// (el color, la normal y un tinte: el volcán, más oscuro)
+const TINTE = { volcanico: '#6f6660' };
+function matPH(id, extra = {}) {
+  const map = foto(`polyhaven/${id}/color.jpg`), normalMap = foto(`polyhaven/${id}/normal.jpg`);
+  return new THREE.MeshStandardMaterial({ color: '#ffffff', map, normalMap, roughness: 0.92, ...extra });
+}
 
 export class DibujoPruebas {
   constructor(scene, movil) {
     this.scene = scene; this.movil = movil;
     this.grupo = new THREE.Group(); this.grupo.name = 'pruebas'; scene.add(this.grupo);
-    this._materiales('templado', null);
+    this._materiales('templado');
     this.piezas = []; this.riesgos = []; this.extras = [];
   }
   // Materiales del bioma: roca (bloques, pistones, bolas, paredes), suelo encima de los bloques, madera (tablones,
   // puertas, cajas) y corteza (troncos, brazos)
-  _materiales(bioma, roca) {
+  _materiales(bioma) {
     const m = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...extra });
-    const r = roca || ROCA[bioma] || 'granito', [sNombre, sColor] = SUELO[bioma] || SUELO.templado;
-    const rocaMat = m('#ffffff', { map: foto(`assets/rocas/${r}.jpg`), normalMap: foto(`assets/rocas/${r}_n.jpg`), roughness: 0.95 });
-    const tablon = m('#c8ad8a', { map: foto('assets/texturas/madera/t03.jpg'), roughness: 0.85 });
-    const corteza = m('#9a7b5c', { map: foto('assets/texturas/madera/t05.jpg') });
+    const b = PH.roca[bioma] ? bioma : 'templado', tinte = TINTE[b] || '#ffffff';
+    const rocaMat = matPH(PH.roca[b], { color: tinte, roughness: 0.95 });
+    const tablon = matPH(PH.tablon, { roughness: 0.85 });
+    const corteza = matPH(PH.corteza);
+    const madera = matPH(PH.madera);
     this.mat = {
-      roca: rocaMat, techo: Object.assign(rocaMat.clone(), { transparent: true }), suelo: m(sColor, { map: foto(`assets/rocas/${sNombre}.jpg`), roughness: 1 }),
-      tablon, corteza, caja: m('#b89670', { map: foto('assets/texturas/madera/t07.jpg') }), puerta: m('#a98763', { map: foto('assets/texturas/madera/t07.jpg') }),
+      roca: rocaMat, techo: Object.assign(rocaMat.clone(), { transparent: true }), suelo: matPH(PH.suelo[b], { color: tinte, roughness: 1 }),
+      tablon, corteza, caja: madera, puerta: madera,
       pie: m('#e9dcc2', { roughness: 0.8 }), seta: m(bioma === 'volcanico' ? '#6b4a3a' : bioma === 'nevado' ? '#b98c6a' : '#9c5a3a', { roughness: 0.7 }),
       saco: m('#a8784a', { roughness: 0.95 }), cuerda: new THREE.LineBasicMaterial({ color: 0x3a2a1a }),
       // (plataformas al ritmo: losas de piedra con una veta que brilla cuando aguantan)
-      ritmo: m('#ffffff', { map: foto(`assets/rocas/${r}.jpg`), emissive: bioma === 'volcanico' ? 0xff6a2a : 0x6fd6ff, emissiveIntensity: 0.4 }),
+      ritmo: matPH(PH.roca[b], { emissive: bioma === 'volcanico' ? 0xff6a2a : 0x6fd6ff, emissiveIntensity: 0.4 }),
       agua: new THREE.MeshStandardMaterial({ color: 0x2a86c8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.82 }),
       barro: new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.6, transparent: true, opacity: 0.92 }),
       lava: new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff3a00, emissiveIntensity: 1.2 })
@@ -81,8 +92,8 @@ export class DibujoPruebas {
     this.limpiar();
     if (!partida || !partida.pruebas.length) return;
     // la roca de los islotes del nivel (si los hay) y el bioma
-    const esc = partida.esc, isl = esc && esc.elementos.find(e => e.tipo === 'plataforma' && e.props.piedra);
-    this._materiales(esc && esc.terreno && esc.terreno.bioma, isl && isl.props.piedra);
+    const esc = partida.esc;
+    this._materiales(esc && esc.terreno && esc.terreno.bioma);
     const fondoDe = pr => pr.plato.nivel - 0.4;
     const todas = partida.pruebas.flatMap(pr => pr.plataformas.map(p => [p, fondoDe(pr), pr]));
     if (partida.lab) for (const p of partida.lab.plataformas) todas.push([p, partida.lab.y - 3, null]);
@@ -124,8 +135,9 @@ export class DibujoPruebas {
     } else if (e === 'rodillo') {
       // tronco con su corteza, tumbado a lo ancho, que gira sobre su eje
       m = new THREE.Group(); this.grupo.add(m);
-      const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, p.ancho, 16).rotateZ(Math.PI / 2), M.corteza); tronco.castShadow = !this.movil;
-      uvMetros(tronco.geometry, 1.2); tronco.geometry.rotateZ(-Math.PI / 2); m.add(tronco); m.userData.tronco = tronco;
+      // (las UV con el tronco de pie: la veta de la corteza va a lo largo)
+      const tronco = new THREE.Mesh(uvMetros(new THREE.CylinderGeometry(0.55, 0.55, p.ancho, 16), 1.2), M.corteza); tronco.castShadow = !this.movil;
+      m.add(tronco); m.userData.tronco = tronco;
     }
     else if (e === 'disco') m = this._malla(uvMetros(new THREE.CylinderGeometry(p.ancho / 2, p.ancho / 2, alto, 40), 2), M.roca);
     else if (e === 'balancin') {

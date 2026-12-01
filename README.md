@@ -40,7 +40,7 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   última del Volcán: 600 m y casi 60 saltos).
 - **Pruebas por el camino** (`juego/pruebas.js`): cada fase tiene de 6 a 10 pruebas (más cuanto más difícil)
   repartidas por el recorrido, sin repetir ninguna en la fase, con el aspecto del resto del mundo: la roca y el suelo
-  del bioma (las mismas fotos que los islotes de Mundos-), pasarelas de tablones sobre postes, troncos con corteza,
+  de cada bioma con texturas de [Poly Haven](https://polyhaven.com) (CC0), pasarelas de tablones sobre postes, troncos con corteza,
   puertas y cajas de madera, bolas y pistones de roca, y muretes de piedra a los lados del estanque. Sin carteles ni
   público: se entra andando y, si caes, vuelves al principio de esa prueba. 14 pruebas de cinco familias. Agua y
   equilibrio: *piedras traidoras* (algunas se hunden), *troncos locos* (giran y arrastran), *setas gigantes*,
@@ -53,6 +53,12 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   `laboratorio=cueva,estrecho`). En las fases van en los estanques que reserva Mundos- (su feria de gradas, banderines
   y arco no se pone): si se rodea el estanque saltando el murete, al llegar al final sin cruzar se vuelve al principio
   («¡Sin atajos!») ([capturas](docs/capturas/pruebas-en-fases.jpg)). Para hacer más: `node tools/vista-platos.mjs carpeta desierto-1`.
+- **Texturas de Poly Haven** (`polyhaven/`, licencia CC0): 13 texturas a 1K (color y normal) para las pruebas: roca y
+  suelo de cada bioma (prado: *rock_wall_02* y *leafy_grass*; otoño: *mossy_rock* y *leaves_forest_ground*;
+  desierto: *sandstone_cracks* y *coast_sand_01*; nieve: *rock_boulder_dry* y *snow_02*; volcán: *cliff_side* y
+  *burned_ground_01*), tablones (*weathered_brown_planks*), corteza (*bark_brown_02*) y madera (*rough_wood*). Cada
+  fase carga solo las de su bioma (~2 MB) y el service worker las guarda. Autores y enlaces en
+  `polyhaven/texturas.json`; para cambiar o añadir alguna, `USOS` en `tools/polyhaven.mjs` y `node tools/polyhaven.mjs`.
 - **Formas de nivel** ([vistas aéreas](docs/capturas/formas-de-nivel.jpg)): según la semilla, la ruta va por una cresta,
   en zigzag por una ladera, por un valle, alrededor de un lago, en terrazas o en espiral alrededor de una montaña (en
   las 25 fases salen las seis). El pueblo, junto a la salida; la primera casa se sube de muchas maneras: rampa,

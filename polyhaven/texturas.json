@@ -1,0 +1,128 @@
+{
+  "usos": {
+    "roca.templado": "rock_wall_02",
+    "roca.otono": "mossy_rock",
+    "roca.desierto": "sandstone_cracks",
+    "roca.nevado": "rock_boulder_dry",
+    "roca.volcanico": "cliff_side",
+    "suelo.templado": "leafy_grass",
+    "suelo.otono": "leaves_forest_ground",
+    "suelo.desierto": "coast_sand_01",
+    "suelo.nevado": "snow_02",
+    "suelo.volcanico": "burned_ground_01",
+    "tablon": "weathered_brown_planks",
+    "corteza": "bark_brown_02",
+    "madera": "rough_wood"
+  },
+  "texturas": {
+    "rock_wall_02": {
+      "nombre": "Rock Wall 02",
+      "autores": [
+        "Rob Tuytel"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/rock_wall_02"
+    },
+    "mossy_rock": {
+      "nombre": "Mossy Rock",
+      "autores": [
+        "Rob Tuytel"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/mossy_rock"
+    },
+    "sandstone_cracks": {
+      "nombre": "Sandstone Cracks",
+      "autores": [
+        "Rob Tuytel"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/sandstone_cracks"
+    },
+    "rock_boulder_dry": {
+      "nombre": "Rock Boulder Dry",
+      "autores": [
+        "Dimitrios Savva",
+        "Rico Cilliers"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/rock_boulder_dry"
+    },
+    "cliff_side": {
+      "nombre": "Cliff Side",
+      "autores": [
+        "James Ray Cock",
+        "Jenelle van Heerden",
+        "Dario Barresi"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/cliff_side"
+    },
+    "leafy_grass": {
+      "nombre": "Leafy Grass",
+      "autores": [
+        "Charlotte Baglioni"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/leafy_grass"
+    },
+    "leaves_forest_ground": {
+      "nombre": "Leaves Forest Ground",
+      "autores": [
+        "Dario Barresi",
+        "Dimitrios Savva"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/leaves_forest_ground"
+    },
+    "coast_sand_01": {
+      "nombre": "Coast Sand 01",
+      "autores": [
+        "Rob Tuytel"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/coast_sand_01"
+    },
+    "snow_02": {
+      "nombre": "Snow 02",
+      "autores": [
+        "Rob Tuytel"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/snow_02"
+    },
+    "burned_ground_01": {
+      "nombre": "Burned Ground 01",
+      "autores": [
+        "Rob Tuytel"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/burned_ground_01"
+    },
+    "weathered_brown_planks": {
+      "nombre": "Weathered Brown Planks",
+      "autores": [
+        "Dimitrios Savva",
+        "Rico Cilliers"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/weathered_brown_planks"
+    },
+    "bark_brown_02": {
+      "nombre": "Bark Brown 02",
+      "autores": [
+        "Rob Tuytel"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/bark_brown_02"
+    },
+    "rough_wood": {
+      "nombre": "Rough Wood",
+      "autores": [
+        "Rob Tuytel"
+      ],
+      "licencia": "CC0",
+      "url": "https://polyhaven.com/a/rough_wood"
+    }
+  }
+}
