@@ -1,6 +1,6 @@
 // Semillas comprobadas con el bot (tools/elegir-semillas.mjs). No editar a mano.
 export const SEMILLAS = {
-  "mundos": "4309d8ada5ab97561fe38ef07e563f0a17524abd",
+  "mundos": "79cb99fff82e2dc2a5aead1e4d6ffb6770380eb2",
   "fases": {
     "prado-1": {
       "semilla": 101,
@@ -39,10 +39,10 @@ export const SEMILLAS = {
       "tiempoBot": 59
     },
     "otono-2": {
-      "semilla": 202,
-      "recorrido": 422,
+      "semilla": 1202,
+      "recorrido": 528,
       "saltos": 30,
-      "tiempoBot": 67.4
+      "tiempoBot": 84.8
     },
     "otono-3": {
       "semilla": 203,

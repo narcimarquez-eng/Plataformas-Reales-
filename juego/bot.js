@@ -78,7 +78,7 @@ export function planDeRuta(juego, mundo, opts = {}) {
     const s0 = sDe(sl.desde, sAnt);
     let s1 = Math.max(s0, sDe(sl.hasta, s0));
     // al acabar una cadena (la última piedra a la orilla), se vuelve al eje pasado el final del tramo
-    if (ultimo) { const t = (juego.tramos || []).find(t => s0 >= t.s0 - 1 && s0 <= t.s1 + 1 && t.tipo !== 'llano'); if (t && t.tipo !== 'escalones' && t.tipo !== 'muro') s1 = Math.max(s1, Math.ceil(t.s1)); }
+    if (ultimo) { const t = (juego.tramos || []).find(t => s0 >= t.s0 - 1 && s0 <= t.s1 + 1 && t.tipo !== 'llano'); if (t && !['escalones', 'muro', 'tunel', 'desfiladero'].includes(t.tipo)) s1 = Math.max(s1, Math.ceil(t.s1)); }   // (en un túnel o un desfiladero, no: son largos y con curvas)
     marcas.push({ k, sl, s0, s1 });
     sAnt = s0;
   }

@@ -38,7 +38,7 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
 - **5 mundos × 5 fases**: Prado, Otoño, Desierto, Nieve y Volcán. Cada fase es una semilla fija del generador con
   el bioma del mundo y una dificultad que sube poco a poco de 0 (la primera del Prado: 200 m y 13 saltos) a 1 (la
   última del Volcán: 600 m y casi 60 saltos).
-- **Pruebas por el camino** (`juego/pruebas.js`): cada fase tiene de 6 a 10 pruebas (más cuanto más difícil)
+- **Pruebas por el camino** (`juego/pruebas.js`): las fases 1, 3 y 5 de cada mundo tienen de 6 a 10 pruebas (más cuanto más difícil)
   repartidas por el recorrido, sin repetir ninguna en la fase, con el aspecto del resto del mundo: la roca y el suelo
   de cada bioma con texturas de [Poly Haven](https://polyhaven.com) (CC0), pasarelas de tablones sobre postes, troncos con corteza,
   puertas y cajas de madera, bolas y pistones de roca, y muretes de piedra a los lados del estanque. Sin carteles ni
@@ -51,6 +51,13 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   `laboratorio=piedras,setas`). En las fases van en los estanques que reserva Mundos- (su feria de gradas, banderines
   y arco no se pone): si se rodea el estanque saltando el murete, al llegar al final sin cruzar se vuelve al principio
   («¡Sin atajos!») ([capturas](docs/capturas/pruebas-en-fases.jpg)). Para hacer más: `node tools/vista-platos.mjs carpeta desierto-1`.
+- **Montañas con cueva y desfiladeros** (Mundos-, opción `cuevas`; [capturas](docs/capturas/cuevas-y-desfiladeros.jpg)):
+  el camino atraviesa montañas por túneles (de 3,4 a 4,6 m, con tramos estrechos de 1,3 m, salas con un foso que
+  saltar, peldaños y antorchas; los largos, a oscuras) y pasa por gargantas entre paredes de 8–12 m con pasos donde
+  solo cabe uno (entre dos peñascos, por una grieta o por una cornisa con el vacío al lado). No hay forma de rodearlos.
+  Las paredes y el techo son sólidos (`esc.juego.solidos`): saltando te das con la cabeza, y la cámara se acerca bajo
+  el techo. Mundos- aún no los combina con las pruebas: la 2.ª y la 4.ª fase de cada mundo llevan cuevas y
+  desfiladeros, las demás, pruebas.
 - **Texturas de Poly Haven** (`polyhaven/`, licencia CC0): 13 texturas a 1K (color y normal) para las pruebas: roca y
   suelo de cada bioma (prado: *rock_wall_02* y *leafy_grass*; otoño: *mossy_rock* y *leaves_forest_ground*;
   desierto: *sandstone_cracks* y *coast_sand_01*; nieve: *rock_boulder_dry* y *snow_02*; volcán: *cliff_side* y
