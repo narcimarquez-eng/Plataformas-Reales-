@@ -51,6 +51,11 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   `laboratorio=piedras,setas`). En las fases van en los estanques que reserva Mundos- (su feria de gradas, banderines
   y arco no se pone): si se rodea el estanque saltando el murete, al llegar al final sin cruzar se vuelve al principio
   («¡Sin atajos!») ([capturas](docs/capturas/pruebas-en-fases.jpg)). Para hacer más: `node tools/vista-platos.mjs carpeta desierto-1`.
+- **Murallas** (Mundos-, opción `castillos`, parte 1 de 3; [capturas](docs/capturas/murallas.jpg)): en cada fase,
+  una muralla sobre un barranco: se pasa bajo el arco de su puerta, se sube por una escalera de piedra, se recorre el
+  adarve entre parapetos, se salta un tramo roto y se va de torre en torre (cada una más alta) hasta el otro lado.
+  Piedra de cada mundo; en la nieve, con nieve en las almenas. Pendiente: el castillo de la meta con su interior
+  (puente levadizo, rastrillos) y castillos de decorado.
 - **Rulo, el armadillo** (personaje propio; [capturas](docs/capturas/armadillo.jpg)): modelado y animado con
   Blender por `tools/personajes/armadillo.py` (por piezas, como los enemigos; ~250 KB). Tiene la habilidad *rodar*:
   agachándose mientras anda se hace bola, rueda hasta 15 m/s (corriendo se va a 8,5), acelera cuesta abajo, se dirige

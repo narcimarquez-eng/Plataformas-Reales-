@@ -64,8 +64,8 @@ export function nombreDificultad(d) {
 // obstáculos de las habilidades del mundo): una versión de Mundos- que no las conozca las ignora.
 export function opcionesFase(f) {
   // (pruebas: de 6 a 10 pruebas en estanques según la dificultad; cuevas: entre ellas, 1–2 montañas con túnel o
-  // desfiladeros)
-  return { plantilla: 'plataformas', semilla: f.semilla, bioma: f.mundo.bioma, dificultad: f.dificultad, mundo: true, habilidades: f.mundo.nivel, pruebas: true, cuevas: true };
+  // desfiladeros; castillos: una muralla con su puerta, adarve, tramo roto y torres)
+  return { plantilla: 'plataformas', semilla: f.semilla, bioma: f.mundo.bioma, dificultad: f.dificultad, mundo: true, habilidades: f.mundo.nivel, pruebas: true, cuevas: true, castillos: true };
 }
 
 // Tiempo para la estrella de tiempo: el del bot (que va derecho pero sin atajos) con un 30 % de margen, o, sin

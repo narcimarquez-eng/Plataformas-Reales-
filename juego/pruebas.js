@@ -256,7 +256,8 @@ export const PRUEBAS = {
         sl.listo = t => encendida(k, t + 0.6) && encendida(k, t + 1.05) && (k === 0 || encendida(k - 1, t + 0.15));
         camino.push(sl); ant = { u, v, y: M.y };
       }
-      const fin = salto(M, ant, { u: M.L / 2 + 1, v: 0, y: M.y }, 'prueba'); fin.listo = t => encendida(n - 1, t + 0.2);
+      // (el último, a tierra firme: sin esperar; esperando encima de la última losa, se apaga)
+      const fin = salto(M, ant, { u: M.L / 2 + 1, v: 0, y: M.y }, 'prueba');
       camino.push(fin);
       return { plataformas: plat, camino };
     }

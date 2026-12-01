@@ -159,7 +159,12 @@ export function planDeRuta(juego, mundo, opts = {}) {
     if (l < 0.01) { dir.x = dirSiNo.x; dir.z = dirSiNo.z; l = 1; }
     dir.x /= l; dir.z /= l;
     // plataformas grandes (más de 1,8 m del borde al centro): se apunta un poco dentro del borde, no al centro
-    if (pHasta && Math.hypot(pHasta.x - sl.hasta.x, pHasta.z - sl.hasta.z) > 1.8) caer = { x: sl.hasta.x + dir.x * 1.1, z: sl.hasta.z + dir.z * 1.1 };
+    // (a lo largo del salto, 1,1 m dentro del borde; de lado, en la línea del centro: en las torres de una muralla el
+    // borde que da Mundos- está junto al parapeto)
+    if (pHasta && sl.tipo !== 'prueba' && Math.hypot(pHasta.x - sl.hasta.x, pHasta.z - sl.hasta.z) > 1.8) {
+      const a = (sl.hasta.x - pHasta.x) * dir.x + (sl.hasta.z - pHasta.z) * dir.z + 1.1;
+      caer = { x: pHasta.x + dir.x * a, z: pHasta.z + dir.z * a };
+    } else if (pHasta && Math.hypot(pHasta.x - sl.hasta.x, pHasta.z - sl.hasta.z) > 1.8) caer = { x: sl.hasta.x + dir.x * 1.1, z: sl.hasta.z + dir.z * 1.1 };
     // (pruebas: cada una ya da el punto bueno, p. ej. delante de la puerta que se abre)
     if (sl.tipo === 'prueba' && pHasta && !pHasta.p.mov) caer = { x: sl.hasta.x + dir.x * 0.3, z: sl.hasta.z + dir.z * 0.3 };
     // al terreno: siguiendo el salto, 1,4 m dentro de la orilla
@@ -178,7 +183,8 @@ export function planDeRuta(juego, mundo, opts = {}) {
     if (!pDesde && mundo && sl.tipo !== 'tirolina') for (let k = 0; k < 15 && mundo.altura(desde.x, desde.z) < sl.desde.y - 0.2; k++) { desde.x -= dir.x * 0.1; desde.z -= dir.z * 0.1; }
     const atras = sl.distancia > 0.5 && sl.tipo !== 'muro' ? 3 : 1.5;
     // (en una cinta, sin volver atrás a coger carrerilla: la cinta empuja hacia atrás; desde el borde mismo)
-    const carrera = pDesde && pDesde.p.arrastre ? { x: desde.x - dir.x * 0.6, z: desde.z - dir.z * 0.6 } : pDesde ? (rDesde > 2.2 ? { x: desde.x - dir.x * Math.min(3, 2 * rDesde - 0.6), z: desde.z - dir.z * Math.min(3, 2 * rDesde - 0.6) } : { x: pDesde.x - dir.x * 0.6, z: pDesde.z - dir.z * 0.6 })
+    // (y en las pruebas que esperan su momento, como las losas al ritmo: la de atrás puede estar apagada)
+    const carrera = pDesde && (pDesde.p.arrastre || sl.listo) ? { x: desde.x - dir.x * 0.6, z: desde.z - dir.z * 0.6 } : pDesde ? (rDesde > 2.2 ? { x: desde.x - dir.x * Math.min(3, 2 * rDesde - 0.6), z: desde.z - dir.z * Math.min(3, 2 * rDesde - 0.6) } : { x: pDesde.x - dir.x * 0.6, z: pDesde.z - dir.z * 0.6 })
       : { x: desde.x - dir.x * atras, z: desde.z - dir.z * atras };
     const plat = pHasta ? pHasta.p : null;
     P.push(pega({ x: carrera.x, z: carrera.z, y: sl.desde.y, tipo: 'carrera', espera: sl.periodo || sl.listo ? sl : null }, pDesde));
