@@ -42,15 +42,13 @@ Como usa módulos y modelos `.glb`, no se puede abrir el `index.html` haciendo d
   repartidas por el recorrido, sin repetir ninguna en la fase, con el aspecto del resto del mundo: la roca y el suelo
   de cada bioma con texturas de [Poly Haven](https://polyhaven.com) (CC0), pasarelas de tablones sobre postes, troncos con corteza,
   puertas y cajas de madera, bolas y pistones de roca, y muretes de piedra a los lados del estanque. Sin carteles ni
-  público: se entra andando y, si caes, vuelves al principio de esa prueba. 14 pruebas de cinco familias. Agua y
+  público: se entra andando y, si caes, vuelves al principio de esa prueba. 12 pruebas de cuatro familias. Agua y
   equilibrio: *piedras traidoras* (algunas se hunden), *troncos locos* (giran y arrastran), *setas gigantes*,
   *balancines*. Cosas que te tiran: *tronco barredor*, *sacos colgantes*, *rocas cuesta abajo*, *pistones de roca*.
   Puertas y laberintos: *muro de puertas* (una buena por muro), *laberinto móvil*. Ritmo: *cintas en contra*, *losas al
-  ritmo*. Cuevas: *cueva* (túnel de roca en zigzag con el techo bajo, que corta el salto, y agujeros en el suelo; el
-  techo se aclara con el personaje debajo) y *paso estrecho* (grieta entre paredes altas por la que casi no cabes, con
-  escalones y huecos); en cada fase hay al menos una (las dos con 8 pruebas o más). La dificultad cambia medidas,
+  ritmo*. La dificultad cambia medidas,
   velocidades y trampas, y el bot las pasa todas. Para probarlas sueltas: `?fase=prado-2&laboratorio=todas&dif=0.5` (o
-  `laboratorio=cueva,estrecho`). En las fases van en los estanques que reserva Mundos- (su feria de gradas, banderines
+  `laboratorio=piedras,setas`). En las fases van en los estanques que reserva Mundos- (su feria de gradas, banderines
   y arco no se pone): si se rodea el estanque saltando el murete, al llegar al final sin cruzar se vuelve al principio
   («¡Sin atajos!») ([capturas](docs/capturas/pruebas-en-fases.jpg)). Para hacer más: `node tools/vista-platos.mjs carpeta desierto-1`.
 - **Texturas de Poly Haven** (`polyhaven/`, licencia CC0): 13 texturas a 1K (color y normal) para las pruebas: roca y
